@@ -29,6 +29,16 @@ class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
         bot = NS(context=NS(send_message=AsyncMock(side_effect=AssertionError("unsolicited push"))), disaster_service=service)
         with patch("nonebot_plugin_disaster_warning.nb2.runtime.plugin", return_value=bot):
             self.assertEqual(await queries.run_member_command("地震预警查询", ""), [{"text": "机构状态"}])
+            service.message_logger = None
+            service.get_service_status = lambda: {"running": True, "active_websocket_connections": 0,
+                                                  "total_connections": 0, "statistics_summary": "已处理12条"}
+            stats = await queries.run_member_command("灾害预警统计", "")
+            self.assertIn("已处理12条", str(stats))
+            status = await queries.run_member_command("灾害预警状态", "")
+            self.assertIn("运行中", str(status))
+            self.assertIn("请引用", str(await queries.run_member_command("本地地震动预测", "")))
+            forecast = await queries.run_member_command("本地地震动预测", "30.6 104.1", quoted="M5.0 深度10km 30.0°N, 104.0°E")
+            self.assertIn("预测", str(forecast))
             for name, value in [("地震列表查询", "cenc 999 text"), ("灾害预警推送开关", ""), ("雷达列表", "extra")]:
                 with self.assertRaises(ValueError):
                     await queries.run_member_command(name, value)

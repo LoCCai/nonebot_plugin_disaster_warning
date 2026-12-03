@@ -184,7 +184,7 @@ class WebResult:
         await self.collect(chain.chain)
 
 
-async def run_query(plugin, item, args):
+async def run_query(plugin, item, args, *, quoted="", session="qweb"):
     service = plugin.disaster_service
     if service is None:
         raise RuntimeError("服务未就绪")
@@ -195,13 +195,22 @@ async def run_query(plugin, item, args):
         return [{"text": build_typhoon_query_text(result) if result.get("success")
                  else "实时台风源暂无可用结果。可在历史记录中筛选台风。"}]
     sink = WebResult(service)
-    local = SimpleNamespace(context=sink, disaster_service=service, _with_quote_reply=lambda event, parts: parts)
+    sink.unified_msg_origin = session
+    if quoted:
+        sink.message_obj = SimpleNamespace(message=[messages.Reply("", quoted)])
+    local = SimpleNamespace(context=sink, disaster_service=service, config=getattr(plugin, "config", {}),
+                            _with_quote_reply=lambda event, parts: parts)
     shared_clients = PluginQueryCommandService(plugin)
     if item["key"] in {"rain", "rain-loop"}:
         local._precipitation_client = shared_clients._get_precipitation_client()
     if item["key"] in {"station", "station-history", "station-sites"}:
         local._weather_station_query_service = shared_clients._get_weather_station_service()
-    handler = getattr(PluginQueryCommandService(local), item["handler"])
+    if item["key"] in {"status", "stats"}:
+        from ..plugin.commands.plugin_admin_command_service import PluginAdminCommandService
+
+        handler = getattr(PluginAdminCommandService(local), item["handler"])
+    else:
+        handler = getattr(PluginQueryCommandService(local), item["handler"])
     async with aclosing(handler(sink, *args)) as results:
         async for chain in results:
             await sink.send_message("qweb", chain)
@@ -218,11 +227,12 @@ MEMBER_QUERIES = {
     "气温排行": "rank", "最低气温排行": "rank", "降水排行": "rank", "风速排行": "rank",
     "气象站实况": "station", "气象站历史": "station-history", "气象站列表": "station-sites",
     "空气质量": "aqi", "空气质量排行": "aqi-rank", "空气质量列表": "aqi-cities",
+    "本地地震动预测": "local-motion", "灾害预警状态": "status", "灾害预警统计": "stats",
     "台风信息查询": "typhoon", "地震预警查询": "eew", "气象预警查询": "weather-alarm",
 }
 
 
-async def run_member_command(name: str, argument: str):
+async def run_member_command(name: str, argument: str, *, quoted="", session="qweb"):
     """Run a public command using its verified canonical name and its original result channel."""
     from .runtime import plugin
 
@@ -232,6 +242,16 @@ async def run_member_command(name: str, argument: str):
     values = argument.strip().split()
     if key == "eew":
         item = action(key, "地震", name, "handle_query_earthquake_warning")
+    elif key == "local-motion":
+        if not isinstance(quoted, str) or not quoted.strip():
+            return [{"text": "请引用地震消息，发送「本地地震动预测 纬度 经度」。也可用「地震动预测」填写震中和预测点坐标。"}]
+        if len(values) not in (0, 2):
+            raise ValueError("请同时填写预测点的纬度、经度，或留空使用当前会话的监控点")
+        item = action(key, "地震", name, "handle_local_ground_motion_predict",
+                      field("lat", "纬度", kind="number", bounds=(-90, 90), optional=True),
+                      field("lon", "经度", kind="number", bounds=(-180, 180), optional=True))
+    elif key in {"status", "stats"}:
+        item = action(key, "预警", name, "handle_disaster_status" if key == "status" else "handle_disaster_stats")
     elif key == "weather-alarm":
         item = action(key, "气象", name, "handle_query_weather_alarm", field("keyword", "地区", optional=True),
                       *(field(option, "筛选条件", optional=True) for option in ("a", "b", "c")))
@@ -244,4 +264,6 @@ async def run_member_command(name: str, argument: str):
         raise ValueError("查询参数过多，请按菜单示例填写")
     raw = {field["key"]: value for field, value in zip(fields, values)}
     args = arguments(item, raw)
+    if key == "local-motion":
+        return await run_query(plugin(), item, args, quoted=quoted[:4000], session=session)
     return await run_query(plugin(), item, args)
