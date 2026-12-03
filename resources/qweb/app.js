@@ -102,7 +102,7 @@
       if (v === liveVersion) {
         $("live-time").textContent = e.message;
         $("feeds").replaceChildren(elem("p","实时状态不可用","empty"));
-        $("bulletin").textContent = "预警原文暂时无法刷新。";
+        $("bulletin").textContent = "预警状态摘要暂时无法刷新。";
       }
     } finally { if (v === liveVersion) $("refresh-live").disabled = false; }
   }

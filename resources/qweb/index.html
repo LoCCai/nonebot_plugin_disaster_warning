@@ -8,7 +8,7 @@
 <nav aria-label="工作台"><a href="#live">实时监测</a><a href="#query">查询台</a><a href="#history">历史记录</a><a id="admin-link" href="#admin" hidden>管理</a></nav></header>
 <section id="live" class="panel"><div class="section-title"><div><h2>地震预警动态</h2><p id="live-time" class="muted">正在读取机构状态…</p></div><button id="refresh-live">刷新状态</button></div>
 <div id="feeds" class="feeds" aria-live="polite"></div>
-<details class="bulletin"><summary>各机构预警原文</summary><pre id="bulletin">{{EEW}}</pre></details>
+<details class="bulletin"><summary>各机构预警状态摘要</summary><pre id="bulletin">{{EEW}}</pre></details>
 <div class="section-title"><h2>快捷查询</h2></div>
 <div class="shortcuts"><a href="#query/radar"><strong>雷达实况</strong><small>全国拼图与城市站点</small></a><a href="#query/rain"><strong>降水预报</strong><small>6 小时与 24 小时累计</small></a><a href="#query/typhoon"><strong>活跃台风</strong><small>实时编号与位置</small></a><a href="#history/tsunami"><strong>海啸记录</strong><small>按日期回看公告</small></a><a href="#history/weather_alarm"><strong>气象预警</strong><small>检索地区与预警描述</small></a></div>
 <div class="section-title"><h2>我的收藏</h2></div><div id="home-saves" class="saves"></div>
@@ -28,5 +28,5 @@
 <section id="admin" class="panel" hidden><div class="section-title"><div><h2>运行与订阅</h2><p class="muted" id="admin-status" role="status"></p></div><button id="admin-refresh">刷新</button></div>
 <div class="box"><h3>数据源连接</h3><div id="source-states" class="archive"></div><button id="reconnect">重连离线数据源</button><pre id="connections"></pre></div><div class="section-title"><h3>已配置的投递会话</h3></div><div id="subscriptions" class="archive"></div></section>
 <p id="notice" role="status" aria-live="polite"></p>
-<noscript>各机构预警原文可直接展开。查询、筛选和订阅管理需要浏览器启用 JavaScript。</noscript>
+<noscript>可直接展开各机构预警状态摘要。查询、筛选和订阅管理需要浏览器启用 JavaScript。</noscript>
 </main></body></html>

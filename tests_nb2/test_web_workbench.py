@@ -45,6 +45,19 @@ class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
             filtered = await web_history.summaries(db, category="weather_alarm", source="台", keyword="新", flag="training",
                                                    start=date(2026,1,2), end=date(2026,1,2))
             self.assertEqual(filtered["items"],second["items"])
+            app = FastAPI()
+            async def member():
+                return NS(qq="101")
+            async def admin():
+                raise HTTPException(403)
+            qweb.mount_webui(app, NS(require_membership=member, admin_account=admin))
+            service = NS(statistics_manager=NS(db=NS(connection=db)))
+            with TestClient(app) as client, patch.object(qweb, "plugin", return_value=NS(disaster_service=service)):
+                for base in qweb.PREFIXES:
+                    response = client.get(base + "/api/history", params={"category":"weather_alarm","flag":"training"})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("no-store", response.headers["cache-control"])
+                    self.assertEqual(response.json()["items"], filtered["items"])
 
     async def test_query_capture_and_no_bot_delivery(self):
         async def station(name):
