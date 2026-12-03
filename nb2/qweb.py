@@ -200,7 +200,17 @@ def mount_webui(app, host=None):
 
         return router
 
+    try:
+        from src.qi_web.plugin_pages import include_plugin_router
+    except ModuleNotFoundError as error:
+        if error.name not in {"src", "src.qi_web", "src.qi_web.plugin_pages"}:
+            raise
+        include_plugin_router = None
     for prefix in PREFIXES:
-        app.include_router(make_router(prefix))
+        router = make_router(prefix)
+        if include_plugin_router is None:
+            app.include_router(router)
+        else:
+            include_plugin_router(app, router)
     app.state.disaster_warning_mounted = True
     return True

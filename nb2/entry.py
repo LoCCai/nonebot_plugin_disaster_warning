@@ -19,9 +19,20 @@ from .host import logger
 from .transport import Incoming, active_reply
 
 HANDLERS = catalog(DisasterWarningPlugin)
+ADMIN_COMMANDS = {
+    "simulate_disaster", "disaster_restart", "disaster_reconnect", "clear_statistics",
+    "toggle_push", "disaster_config", "set_location", "disaster_logs", "disaster_log_export",
+    "toggle_message_logging", "clear_message_logs", "server_switch",
+}
 MENU = [
-    dict(func=fn.command_name, trigger_method="消息触发", trigger_condition=" / ".join(
-        [fn.command_name, *sorted(fn.command_aliases)]), brief_des=inspect.getdoc(fn) or fn.command_name,
+    dict(func=fn.command_name,
+         qweb={"key": fn.__name__, "slug": "disaster-" + fn.__name__.replace("_", "-")},
+         pmn_hidden=fn.__name__ in ADMIN_COMMANDS,
+         pmn_triggers=[{"type": "command", "value": cmd}
+                       for cmd in [fn.command_name, *sorted(fn.command_aliases)]],
+         trigger_method="消息触发",
+         trigger_condition="预警管理员" if fn.__name__ in ADMIN_COMMANDS else "普通成员可查询",
+         brief_des=inspect.getdoc(fn) or fn.command_name,
         detail_des=inspect.getdoc(fn) or fn.command_name)
     for fn in HANDLERS
 ]
@@ -30,7 +41,13 @@ META = PluginMetadata(
     usage="/灾害预警 查看菜单，/灾害预警会话 获取当前推送目标", type="application",
     homepage="https://github.com/LoCCai/nonebot_plugin_disaster_warning",
     supported_adapters={"~onebot.v11", "~onebot.v12", "~qq"},
-    extra={"menu_data": MENU, "version": "1.6.5", "pmn": {"inherit_func_template": True}},
+    extra={"menu_data": MENU, "version": "1.6.5",
+           "qweb": {"catalog_provider": True, "key": "disaster-warning", "slug": "disaster-warning",
+                    "audience": "群聊、私聊与网页用户", "icon": "radio"},
+           "pmn": {"inherit_func_template": True, "sort_order": 181, "menu_group": {
+               "key": "utilities", "name": "查询与工具", "sort_order": 40,
+               "description": "天气、铁路、域名、账号、百科和 API 查询工具。",
+           }}},
 )
 
 
