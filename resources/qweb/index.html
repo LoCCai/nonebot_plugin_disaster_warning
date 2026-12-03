@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" data-base="{{BASE}}" data-profile="{{PROFILE}}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>灾害预警 · 七七 QWeb</title>
+<link rel="stylesheet" href="{{BASE}}/assets/app.css"><script defer src="{{BASE}}/assets/app.js"></script></head>
+<body><main>
+<header class="mast"><div><p class="eyebrow">七七 / QWeb</p><h1>灾害预警</h1></div>
+<nav aria-label="工作台"><a href="#live">实时监测</a><a href="#query">查询台</a><a href="#history">历史记录</a><a id="admin-link" href="#admin" hidden>管理</a></nav></header>
+<section id="live" class="panel"><div class="section-title"><div><h2>地震预警动态</h2><p id="live-time" class="muted">正在读取机构状态…</p></div><button id="refresh-live">刷新状态</button></div>
+<div id="feeds" class="feeds" aria-live="polite"></div>
+<details class="bulletin"><summary>各机构预警原文</summary><pre id="bulletin">{{EEW}}</pre></details>
+<div class="section-title"><h2>快捷查询</h2></div>
+<div class="shortcuts"><a href="#query/radar"><strong>雷达实况</strong><small>全国拼图与城市站点</small></a><a href="#query/rain"><strong>降水预报</strong><small>6 小时与 24 小时累计</small></a><a href="#query/typhoon"><strong>活跃台风</strong><small>实时编号与位置</small></a><a href="#history/tsunami"><strong>海啸记录</strong><small>按日期回看公告</small></a><a href="#history/weather_alarm"><strong>气象预警</strong><small>检索地区与预警描述</small></a></div>
+<div class="section-title"><h2>我的收藏</h2></div><div id="home-saves" class="saves"></div>
+</section>
+<section id="query" class="panel" hidden><div class="section-title"><h2>查询台</h2></div><div class="query-layout">
+<div class="box"><form id="query-form"><label>分类<select id="group"></select></label><label>查询项目<select id="action"></select></label>
+<div id="arguments"></div><div class="buttons"><button class="primary" id="run">查询</button><button type="button" id="save">收藏条件</button></div></form>
+<h3>我的收藏</h3><div id="query-saves" class="saves"></div></div>
+<div><div id="result-status" class="muted" role="status"></div><div id="results" class="results"></div></div>
+</div></section>
+<section id="history" class="panel" hidden><div class="section-title"><div><h2>历史灾害记录</h2><p class="muted">按事件时间倒序排列，每个事件显示最新摘要。</p></div><button id="export" disabled>导出本页 CSV</button></div>
+<form id="history-form" class="filters"><label>灾害类型<select name="category"><option value="">全部类型</option><option value="earthquake">地震速报</option><option value="earthquake_warning">地震预警</option><option value="weather_alarm">气象预警</option><option value="tsunami">海啸</option><option value="typhoon">台风</option></select></label>
+<label>描述关键词<input name="keyword" maxlength="80" placeholder="地区或事件"></label><label>来源<input name="source" maxlength="80" placeholder="来源名称"></label>
+<label>开始日期<input type="date" name="start"></label><label>结束日期<input type="date" name="end"></label><label>标记<select name="flag"><option value="">全部记录</option><option value="training">演练</option><option value="cancelled">已取消</option></select></label>
+<div class="buttons"><button class="primary">筛选</button><button type="reset">重置</button></div></form>
+<p id="history-status" class="muted" role="status"></p><div id="history-items" class="archive"></div><div class="pager"><button id="prev" disabled>上一页</button><span id="page"></span><button id="next" disabled>下一页</button></div></section>
+<section id="admin" class="panel" hidden><div class="section-title"><div><h2>运行与订阅</h2><p class="muted" id="admin-status" role="status"></p></div><button id="admin-refresh">刷新</button></div>
+<div class="box"><h3>数据源连接</h3><div id="source-states" class="archive"></div><button id="reconnect">重连离线数据源</button><pre id="connections"></pre></div><div class="section-title"><h3>已配置的投递会话</h3></div><div id="subscriptions" class="archive"></div></section>
+<p id="notice" role="status" aria-live="polite"></p>
+<noscript>各机构预警原文可直接展开。查询、筛选和订阅管理需要浏览器启用 JavaScript。</noscript>
+</main></body></html>

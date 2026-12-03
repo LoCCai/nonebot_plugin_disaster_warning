@@ -1,0 +1,138 @@
+import asyncio
+import inspect
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock, Mock, patch
+
+import aiosqlite
+import nonebot
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.testclient import TestClient
+
+try:
+    nonebot.get_driver()
+except ValueError:
+    nonebot.init(driver="~fastapi")
+if not nonebot.get_plugin("nonebot_plugin_disaster_warning"):
+    nonebot.load_plugin("nonebot_plugin_disaster_warning")
+
+from nonebot_plugin_disaster_warning.core.storage.session_config_manager import SessionConfigManager
+from nonebot_plugin_disaster_warning.nb2 import messages, qweb, web_history, web_queries as queries
+
+
+class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_history_projects_only_six_columns_and_filters_current_version(self):
+        async with aiosqlite.connect(":memory:") as db:
+            await db.execute("""CREATE TABLE events (id INTEGER, unique_id, real_event_id, type,
+                             description, source, time, is_training, is_cancelled, updated_at, private_body)""")
+            await db.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?)", [
+                (1,"x","r","weather","旧摘要","台站","2026-01-01",0,0,"","secret"),
+                (2,"x","r","weather","新摘要","台站","2026-01-02",1,1,"","secret"),
+                (3,None,None,"tsunami","海啸通报","海洋台","2026-01-03",0,0,"","secret"),
+            ])
+            first = await web_history.summaries(db, limit=1)
+            self.assertTrue(first["has_more"])
+            self.assertEqual(first["items"][0]["type"], "tsunami")
+            second = await web_history.summaries(db, page=2, limit=1)
+            self.assertFalse(second["has_more"])
+            self.assertEqual(second["items"], [{"type":"weather_alarm","description":"新摘要","source":"台站",
+                                                "time":"2026-01-02","is_training":True,"is_cancelled":True}])
+            for word in ("旧摘要","secret","%' OR 1=1 --"):
+                self.assertEqual((await web_history.summaries(db, keyword=word))["items"], [])
+            filtered = await web_history.summaries(db, category="weather_alarm", source="台", keyword="新", flag="training",
+                                                   start=date(2026,1,2), end=date(2026,1,2))
+            self.assertEqual(filtered["items"],second["items"])
+
+    async def test_query_capture_and_no_bot_delivery(self):
+        async def station(name):
+            await asyncio.sleep(0)
+            return {"success":True,"blocks":[name + "一",name + "二"]}
+        bot_context = NS(send_message=AsyncMock(side_effect=AssertionError("bot delivery")))
+        plugin = NS(context=bot_context, disaster_service=NS(), _weather_station_query_service=NS(query_list=station))
+        results = await asyncio.gather(*(queries.run_query(plugin,queries.CATALOG["station-sites"],[place])
+                                         for place in ("广东","广西")))
+        self.assertEqual(results, [[{"text":"广东一"},{"text":"广东二"}],[{"text":"广西一"},{"text":"广西二"}]])
+        bot_context.send_message.assert_not_awaited()
+        with tempfile.TemporaryDirectory() as directory:
+            manager = NS(temp_dir=Path(directory) / "output")
+            sink = queries.WebResult(NS(message_manager=manager))
+            path = Path(directory) / "private.png"
+            path.write_bytes(b"\x89PNG\r\n\x1a\nprivate")
+            self.assertIsNone(sink.image(messages.Image.fromFileSystem(path)))
+            await sink.collect([messages.Plain("❌ 查询失败: credential"),messages.Image.fromBase64("YWJj")])
+            self.assertNotIn("credential", str(sink.parts))
+            self.assertNotIn("image", sink.parts[-1])
+            parts = await queries.run_query(NS(disaster_service=NS(message_manager=NS(temp_dir=directory))),
+                                            queries.CATALOG["beachball"], ["20","30","40"])
+            self.assertTrue(parts[0]["image"].startswith("data:image/png;base64,"))
+
+    def test_catalog_has_only_invocable_queries(self):
+        self.assertEqual(len(queries.catalogue()), len(queries.CATALOG))
+        for item in queries.CATALOG.values():
+            if item["key"] == "typhoon":
+                continue
+            self.assertNotIn("simulate",item["handler"])
+            handle = getattr(queries.PluginQueryCommandService, item["handler"])
+            inspect.signature(handle).bind(None, None, *[None for _ in item["fields"]])
+        for name, args in [("snet",{"arg":"random"}),("ground-motion",{}),("rain",{"product_keyword":"6h","hour_keyword":"72"}),
+                           ("jma",{"start":"2026-01-01","end":"2026-03-01"}),("beachball",{"strike":"nan","dip":"20","rake":"0"})]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                queries.arguments(queries.CATALOG[name],args)
+
+    def test_routes_and_privileges(self):
+        async def member():
+            return NS(qq="101")
+        async def admin():
+            raise HTTPException(403)
+        async def csrf(request: Request):
+            if request.headers.get("X-CSRF-Token") != "host-verified":
+                raise HTTPException(403)
+        app = FastAPI()
+        qweb.mount_webui(app, NS(require_membership=member, admin_account=admin, csrf_protected=csrf))
+        svc = NS(session_config_manager=Mock(), reconnect_all_sources=AsyncMock(return_value={"source":"ok"}),
+                 get_eew_query_status_data=lambda: {"timestamp":"now","institutions":[{"display_name":"台","enabled_sources":["secret"]}]})
+        manager = svc.session_config_manager
+        manager.list_target_sessions.return_value = ["existing"]
+        manager.get_override.return_value = {"session_name":"abc"}
+        with TestClient(app) as client, patch.object(qweb, "plugin", return_value=NS(disaster_service=svc)):
+            for base in qweb.PREFIXES:
+                self.assertEqual(client.get(base+"/api/catalog").status_code, 200)
+                self.assertNotIn("enabled_sources", client.get(base+"/api/live").text)
+                self.assertEqual(client.get(base+"/assets/app.js").status_code, 200)
+                self.assertEqual(client.get(base+"/api/admin/status",headers={"X-Admin":"true"}).status_code, 403)
+                self.assertEqual(client.post(base+"/api/query/reconnect",json={}).status_code,404)
+                self.assertEqual(client.post(base+"/api/query/snet",json={"arg":"7"}).status_code,422)
+            base = qweb.PREFIXES[0]
+            payload = {"target":"existing","enabled":False}
+            url = base+"/api/admin/subscription"
+            headers = {"X-CSRF-Token":"host-verified"}
+            self.assertEqual(client.post(url,json=payload,headers=headers).status_code,403)
+            app.dependency_overrides[admin] = lambda: NS(qq="101")
+            self.assertEqual(client.post(url,json=payload).status_code,403)
+            self.assertEqual(client.post(url,json=payload,headers={"X-CSRF-Token":"bad"}).status_code,403)
+            self.assertEqual(client.post(url,json={**payload,"target":"new"},headers=headers).status_code,404)
+            self.assertEqual(client.post(url,json=payload,headers=headers).json(),{"enabled":False})
+            manager.set_override.assert_called_once_with("existing",{"session_name":"abc","push_enabled":False},require_save=True)
+            self.assertEqual(client.post(base+"/api/admin/reconnect",headers=headers).json(),{"connections":{"source":"ok"}})
+            app.dependency_overrides[member] = lambda: NS(qq="")
+            for base in qweb.PREFIXES:
+                for path in ("/","/embed","/api/eew","/api/history","/api/catalog","/api/live","/assets/app.js"):
+                    self.assertEqual(client.get(base+path,headers={"X-QQ":"101"}).status_code,403)
+                self.assertEqual(client.post(base+"/api/query/radar",json={}).status_code,403)
+            async def expired():
+                raise HTTPException(401)
+            app.dependency_overrides[member] = expired
+            self.assertEqual(client.get(base+"/api/history").status_code,401)
+
+    def test_failed_subscription_save_preserves_state(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("nonebot_plugin_disaster_warning.nb2.host.StarTools.get_data_dir",return_value=Path(tmp)):
+            manager = SessionConfigManager({"target_sessions":["existing"]})
+            manager.set_override("existing",{"session_name":"名称"},require_save=True)
+            before = manager.get_override("existing")
+            with patch("os.replace",side_effect=OSError("disk full")), self.assertRaises(OSError):
+                manager.set_override("existing",{**before,"push_enabled":False},require_save=True)
+            self.assertEqual(manager.get_override("existing"),before)
+            self.assertEqual(SessionConfigManager({}).get_override("existing"),before)

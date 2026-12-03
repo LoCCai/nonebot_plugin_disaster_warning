@@ -202,7 +202,7 @@ class SessionConfigManager:
             logger.info("[灾害预警] 已迁移会话配置中的旧数据源组名")
         return changed
 
-    def _save(self) -> None:
+    def _save(self, *, raise_on_error: bool = False) -> None:
         """以临时文件替换方式保存差异补丁，尽量降低写入中断风险。"""
         self._ensure_storage_dir()
         temp_file = self.overrides_file + ".tmp"
@@ -220,6 +220,8 @@ class SessionConfigManager:
                     os.remove(temp_file)
                 except Exception:
                     pass
+            if raise_on_error:
+                raise
             return
         # 仅在真实写入成功后通知变更，避免写入失败时误让消费方失效缓存。
         self._notify_change()
@@ -507,7 +509,7 @@ class SessionConfigManager:
         override = self._overrides.get(umo, {})
         return copy.deepcopy(override)
 
-    def set_override(self, umo: str, override_patch: dict[str, Any]) -> None:
+    def set_override(self, umo: str, override_patch: dict[str, Any], *, require_save: bool = False) -> None:
         """设置指定会话的差异补丁。"""
         if not isinstance(override_patch, dict):
             raise ValueError("override_patch 必须是对象")
@@ -521,7 +523,14 @@ class SessionConfigManager:
         else:
             self._overrides.pop(umo, None)
 
-        self._save()
+        try:
+            self._save(raise_on_error=require_save)
+        except Exception:
+            if current_override:
+                self._overrides[umo] = current_override
+            else:
+                self._overrides.pop(umo, None)
+            raise
 
     def delete_override(self, umo: str) -> None:
         """删除指定会话的差异补丁。"""
