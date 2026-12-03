@@ -48,7 +48,7 @@ META = PluginMetadata(
     usage="/灾害预警 查看菜单，/灾害预警会话 获取当前推送目标", type="application",
     homepage="https://github.com/LoCCai/nonebot_plugin_disaster_warning",
     supported_adapters={"~onebot.v11", "~onebot.v12", "~qq"},
-    extra={"menu_data": MENU, "version": "1.6.7",
+    extra={"menu_data": MENU, "version": "1.6.8",
            "qweb": {"catalog_provider": True, "key": "disaster-warning", "slug": "disaster-warning",
                     "audience": "群聊、私聊与网页用户", "icon": "radio"},
            "pmn": {"inherit_func_template": True, "sort_order": 181, "menu_group": {

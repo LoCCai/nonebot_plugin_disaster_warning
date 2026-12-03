@@ -21,7 +21,7 @@ class StatsQueryService:
         self.stats = stats
         self.display_timezone = display_timezone
 
-    def get_summary(self) -> str:
+    def get_summary(self, *, include_sessions: bool = True) -> str:
         """获取统计摘要文本。"""
         s = self.stats
 
@@ -302,6 +302,9 @@ class StatsQueryService:
         )
         for source, count in sorted_sources[:10]:
             text.append(f"{format_source_name(str(source or ''))}: {count}")
+
+        if not include_sessions:
+            return "\n".join(text)
 
         session_stats = s.get("session_stats", {})
         # 会话统计是可选块，缺失时保持静默，避免旧数据结构下报错。

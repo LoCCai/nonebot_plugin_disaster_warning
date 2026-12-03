@@ -9,7 +9,6 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
-from ..core.services.query.typhoon_query_service import build_typhoon_query_text, query_typhoon_data
 from ..plugin.commands.plugin_query_command_service import PluginQueryCommandService
 from . import messages
 from .host import ROOT
@@ -70,7 +69,19 @@ CATALOG = {item["key"]: item for item in (
            number("mag", "震级", 0, 10), number("depth", "震源深度（km）", 0, 800),
            number("target_lat", "预测点纬度", -90, 90), number("target_lon", "预测点经度", -180, 180),
            number("vs30", "Vs30（m/s）", 1, 5000, "600")),
-    action("typhoon", "台风", "活跃台风", "live_typhoon", field("keyword", "台风名称或编号", optional=True, hint="留空查看活跃列表")),
+    action("weather-alarm", "气象", "气象预警", "handle_query_weather_alarm",
+           field("keyword", "地区或预警 ID", hint="例如 广东、深圳或预警编号", default="全国"),
+           field("type", "预警类型", optional=True, hint="例如 暴雨、寒潮"),
+           choice("color", "预警颜色", "红色", "橙色", "黄色", "蓝色", "白色", optional=True),
+           choice("range", "时间范围", "近 72 小时", "全日期")),
+    action("typhoon", "台风", "台风信息与路径", "handle_query_typhoon",
+           field("keyword", "台风名称、编号或条数", hint="例如 巴威、202609 或 8", default="8", optional=True),
+           choice("scope", "台风范围", "活跃", "全部"), choice("detail", "展示内容", "当前", "完整")),
+    action("local-motion", "地震", "按速报估算本地震动", "handle_local_ground_motion_predict",
+           field("quoted", "地震速报原文", kind="textarea", hint="粘贴带震中坐标、震级的速报"),
+           number("lat", "预测点纬度", -90, 90), number("lon", "预测点经度", -180, 180)),
+    action("status", "运行概况", "预警服务状态", "handle_disaster_status"),
+    action("stats", "运行概况", "预警处理统计", "handle_disaster_stats"),
 )}
 
 
@@ -92,6 +103,11 @@ def arguments(item, raw):
         if not value and f["optional"]:
             args.append(None)
             continue
+        if f["kind"] == "textarea":
+            if not value or len(value) > 4000 or any(ord(c) < 32 and c not in "\t\r\n" for c in value):
+                raise ValueError("请填写 1 至 4000 字的地震速报")
+            args.append(value)
+            continue
         if not value or len(value) > 64 or any(ord(c) < 32 for c in value):
             raise ValueError(f"请填写有效的{f['label']}")
         try:
@@ -107,6 +123,10 @@ def arguments(item, raw):
                 value = date.fromisoformat(value).isoformat()
         except (ValueError, OverflowError):
             raise ValueError(f"{f['label']}超出可用范围") from None
+        if (item["key"], f["key"], value) in {
+            ("weather-alarm", "range", "近 72 小时"), ("typhoon", "scope", "全部")
+        }:
+            value = None
         args.append(value)
     if item["key"] in {"jma", "jma-plot"}:
         first, last = args[-2:]
@@ -188,12 +208,6 @@ async def run_query(plugin, item, args, *, quoted="", session="qweb"):
     service = plugin.disaster_service
     if service is None:
         raise RuntimeError("服务未就绪")
-    if item["key"] == "typhoon":
-        keyword, = args
-        result = await query_typhoon_data(None, getattr(service, "typhoon_enrichment_service", None),
-                                          typhoon_id=keyword, active_only=True, count=8, detail="current")
-        return [{"text": build_typhoon_query_text(result) if result.get("success")
-                 else "实时台风源暂无可用结果。可在历史记录中筛选台风。"}]
     sink = WebResult(service)
     sink.unified_msg_origin = session
     if quoted:
@@ -250,8 +264,9 @@ async def run_member_command(name: str, argument: str, *, quoted="", session="qw
         item = action(key, "地震", name, "handle_local_ground_motion_predict",
                       field("lat", "纬度", kind="number", bounds=(-90, 90), optional=True),
                       field("lon", "经度", kind="number", bounds=(-180, 180), optional=True))
-    elif key in {"status", "stats"}:
-        item = action(key, "预警", name, "handle_disaster_status" if key == "status" else "handle_disaster_stats")
+    elif key == "typhoon":
+        item = action(key, "台风", name, "handle_query_typhoon",
+                      *(field(option, "台风条件", optional=True) for option in ("a", "b", "c")))
     elif key == "weather-alarm":
         item = action(key, "气象", name, "handle_query_weather_alarm", field("keyword", "地区", optional=True),
                       *(field(option, "筛选条件", optional=True) for option in ("a", "b", "c")))

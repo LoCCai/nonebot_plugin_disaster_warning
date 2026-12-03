@@ -236,9 +236,9 @@ class StatisticsManager:
         """
         self.repository.merge_stats(current, saved)
 
-    def get_summary(self) -> str:
+    def get_summary(self, *, include_sessions: bool = True) -> str:
         """获取统计摘要文本"""
-        return self.query_service.get_summary()
+        return self.query_service.get_summary(include_sessions=include_sessions)
 
     def get_trend_data(self, hours: int = 24) -> list[dict[str, Any]]:
         """获取趋势数据（最近N小时）"""

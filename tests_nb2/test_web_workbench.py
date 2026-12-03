@@ -19,6 +19,7 @@ except ValueError:
 if not nonebot.get_plugin("nonebot_plugin_disaster_warning"):
     nonebot.load_plugin("nonebot_plugin_disaster_warning")
 
+from nonebot_plugin_disaster_warning.plugin.commands.plugin_admin_command_service import PluginAdminCommandService
 from nonebot_plugin_disaster_warning.core.storage.session_config_manager import SessionConfigManager
 from nonebot_plugin_disaster_warning.nb2 import messages, qweb, web_history, web_queries as queries
 
@@ -45,6 +46,25 @@ class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(queries, "run_query", new_callable=AsyncMock) as existing:
                 await queries.run_member_command("最低气温排行", "昨天15时")
                 existing.assert_awaited_once_with(bot, queries.CATALOG["rank"], ["最低气温", "昨天15时"])
+
+    async def test_typhoon_fallback_and_weather_details_use_native_sources(self):
+        bot = NS(disaster_service=NS(statistics_manager=NS(db=object())))
+        prefix = "nonebot_plugin_disaster_warning.plugin.commands.plugin_query_command_service."
+        typhoon = {"success": True, "source": "local", "fallback_from": "eqsc", "detail": "full",
+                   "total": 1, "items": [{"summary_text": "巴威完整轨迹"}]}
+        item = queries.CATALOG["typhoon"]
+        with patch(prefix+"query_typhoon_data", new=AsyncMock(return_value=typhoon)) as fetch:
+            parts = await queries.run_query(bot, item, queries.arguments(item, {"keyword":"巴威", "scope":"全部", "detail":"完整"}))
+            self.assertIn("巴威完整轨迹", str(parts))
+            self.assertIn("本地数据库", str(parts))
+            fetch.assert_awaited_once_with(bot.disaster_service.statistics_manager.db, None, typhoon_id=None,
+                                           keyword="巴威", count=1, detail="full", active_only=False)
+        warning = {"success": True, "query_mode": "id", "data": {"title_text":"暴雨红色预警", "body_text":"测试公告"}}
+        item = queries.CATALOG["weather-alarm"]
+        with patch(prefix+"query_weather_alarm_data", new=AsyncMock(return_value=warning)) as fetch:
+            parts = await queries.run_query(bot, item, queries.arguments(item, {"keyword":"测试编号"}))
+            self.assertIn("测试公告", str(parts))
+            fetch.assert_awaited_once_with(bot.disaster_service.statistics_manager.db, "测试编号", None, None, optional_c=None)
 
     async def test_history_projects_only_six_columns_and_filters_current_version(self):
         async with aiosqlite.connect(":memory:") as db:
@@ -107,15 +127,43 @@ class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
     def test_catalog_has_only_invocable_queries(self):
         self.assertEqual(len(queries.catalogue()), len(queries.CATALOG))
         for item in queries.CATALOG.values():
-            if item["key"] == "typhoon":
-                continue
             self.assertNotIn("simulate",item["handler"])
-            handle = getattr(queries.PluginQueryCommandService, item["handler"])
-            inspect.signature(handle).bind(None, None, *[None for _ in item["fields"]])
+            service = PluginAdminCommandService if item["key"] in {"stats", "status"} else queries.PluginQueryCommandService
+            handle = getattr(service, item["handler"])
+            inspect.signature(handle).bind(None, None, *[None for f in item["fields"] if f["kind"] != "textarea"])
+        self.assertTrue(set(queries.MEMBER_QUERIES.values()) <= set(queries.CATALOG) | {"eew"})
+        self.assertEqual(queries.arguments(queries.CATALOG["weather-alarm"], {"keyword":"广东","color":"红色"}),
+                         ["广东", None, "红色", None])
+        self.assertEqual(queries.arguments(queries.CATALOG["typhoon"], {"keyword":"巴威","scope":"全部","detail":"完整"}),
+                         ["巴威", None, "完整"])
         for name, args in [("snet",{"arg":"random"}),("ground-motion",{}),("rain",{"product_keyword":"6h","hour_keyword":"72"}),
                            ("jma",{"start":"2026-01-01","end":"2026-03-01"}),("beachball",{"strike":"nan","dip":"20","rake":"0"})]:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 queries.arguments(queries.CATALOG[name],args)
+
+    def test_web_quoted_prediction_and_stats_use_the_native_read_handlers(self):
+        from nonebot_plugin_disaster_warning.core.storage.stats.stats_query_service import StatsQueryService
+        stats = {"start_time": "2026-10-01", "total_events": 12, "by_type": {}, "by_source": {},
+                 "earthquake_stats": {"by_magnitude": {}}, "weather_stats": {"by_level": {}, "by_type": {}},
+                 "session_stats": {"top_sessions": [{"session": "private-group-id"}]}}
+        store = StatsQueryService(stats)
+        self.assertIn("private-group-id", store.get_summary())
+        service = NS(statistics_manager=store)
+        app = FastAPI()
+        async def member():
+            return NS(qq="101")
+        qweb.mount_webui(app, NS(require_membership=member, admin_account=member))
+        key = "/qweb/disaster-warning/api/query/"
+        with TestClient(app) as client, patch.object(qweb, "plugin", return_value=NS(disaster_service=service)):
+            summary = str(client.post(key+"stats", json={}).json())
+            self.assertIn("去重后的事件总数: 12", summary)
+            self.assertNotIn("private-group-id", summary)
+            form = {"quoted": "地震速报\nM5.0 深度10km 30.0°N, 104.0°E", "lat":"30.6", "lon":"104.1"}
+            response = client.post(key+"local-motion", json=form)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("预测", str(response.json()))
+            for invalid in (dict(form, quoted="x"*4001), dict(form, lat="91"), {"quoted":form["quoted"]}):
+                self.assertEqual(client.post(key+"local-motion", json=invalid).status_code, 422)
 
     def test_routes_and_privileges(self):
         async def member():

@@ -82,27 +82,41 @@
   async function live() {
     const v = ++liveVersion;
     $("refresh-live").disabled = true;
+    api("eew").then(bulletin => {
+      if (v === liveVersion) $("bulletin").textContent = bulletin.text;
+    }).catch(() => { if (v === liveVersion) $("bulletin").textContent = "预警状态摘要暂时无法刷新。"; });
     try {
-      const [data, bulletin] = await Promise.all([api("live"), api("eew")]);
+      const data = await api("live");
       if (v !== liveVersion) return;
       const labels = {active:"生效中", inactive:"已过有效期", no_data:"暂无数据", unavailable:"来源未启用"};
-      const nodes = data.institutions.map(row => {
+      const institutions = [...data.institutions].sort((a,b) => Number(b.status === "active") - Number(a.status === "active"));
+      const active = institutions.filter(row => row.status === "active");
+      $("watch").classList.toggle("has-alert", active.length > 0);
+      $("watch-head").textContent = active.length ? active.length + " 家机构有生效预警"
+        : institutions.some(row => row.status === "inactive") ? "已监测机构暂无生效预警" : "暂无可用预警数据";
+      const first = active[0];
+      $("watch-event").hidden = !first;
+      $("watch-event").textContent = first ? [first.place,
+        first.magnitude != null && first.magnitude !== "" ? "M" + first.magnitude : "", first.display_name].filter(Boolean).join(" · ") : "";
+      const nodes = institutions.map(row => {
         const card = elem("article", null, "feed" + (row.status === "active" ? " active" : ""));
         card.append(elem("span", labels[row.status] || "状态未知", "status"), elem("strong",row.display_name));
         if (row.status === "active") {
           card.append(elem("p", [row.place, row.magnitude != null && row.magnitude !== "" ? "M" + row.magnitude : ""].filter(Boolean).join(" · ")));
           if (row.issued_at) card.append(elem("small","发布 " + dateText(row.issued_at)));
+          if (row.expires_at) card.append(elem("small","有效至 " + dateText(row.expires_at)));
         }
         return card;
       });
       $("feeds").replaceChildren(...(nodes.length ? nodes : [elem("p","暂无机构状态","empty")]));
-      $("bulletin").textContent = bulletin.text;
-      $("live-time").textContent = "更新于 " + dateText(data.time) + " · 停留本页时每分钟刷新";
+      $("live-time").textContent = "更新于 " + dateText(data.time) + " · 每分钟刷新";
     } catch (e) {
       if (v === liveVersion) {
+        $("watch-head").textContent = "实时状态暂不可用";
+        $("watch").classList.remove("has-alert");
+        $("watch-event").hidden = true;
         $("live-time").textContent = e.message;
         $("feeds").replaceChildren(elem("p","实时状态不可用","empty"));
-        $("bulletin").textContent = "预警状态摘要暂时无法刷新。";
       }
     } finally { if (v === liveVersion) $("refresh-live").disabled = false; }
   }
@@ -115,7 +129,29 @@
     }
   }
   const find = key => catalog.find(a => a.key === key);
-  const caption = (a,p) => [a?.title || "", ...Object.values(p).filter(Boolean)].filter(Boolean).join(" · ");
+  function filterQueries() {
+    const q = $("find-query").value.trim().toLocaleLowerCase();
+    const results = $("find-results");
+    if (!q) { results.replaceChildren(); return; }
+    const matches = catalog.filter(item => (item.group + item.title + item.key).toLocaleLowerCase().includes(q));
+    results.replaceChildren(...matches.map(item => {
+      const link = elem("a", item.title);
+      link.href = "#query/" + item.key;
+      link.onclick = event => {
+        if ($("action").value === item.key) {
+          event.preventDefault();
+          history.replaceState(null, "", link.hash);
+          ($("arguments").querySelector("input, select, textarea") || $("run")).focus();
+        }
+        $("find-query").value = "";
+        results.replaceChildren();
+      };
+      return link;
+    }));
+    if (!matches.length) results.append(elem("p","没有找到匹配的查询","muted"));
+  }
+  $("find-query").oninput = filterQueries;
+  const caption = (a,p) => [a?.title || "", ...Object.entries(p).filter(([k,v]) => k !== "quoted" && v).map(([,v]) => v)].filter(Boolean).join(" · ");
   function renderSaved() {
     for (const target of ["home-saves", "query-saves"]) {
       $(target).replaceChildren();
@@ -148,14 +184,15 @@
     $("action").value = a.key;
     const fields = a.fields.map(f => {
       const label = elem("label",f.label);
-      const inp = elem(f.choices ? "select" : "input");
+      const inp = elem(f.choices ? "select" : f.kind === "textarea" ? "textarea" : "input");
       inp.name = f.key; inp.required = !f.optional;
       if (f.choices) {
         if (f.optional) inp.add(new Option("不限",""));
-        for (const val of f.choices) inp.add(new Option(val,val));
+        const labels = {cenc:"中国地震台网", jma:"日本气象厅", text:"文字", card:"图卡", "24h":"24 小时", "6h":"6 小时"};
+        for (const val of f.choices) inp.add(new Option(labels[val] || val,val));
       } else {
-        inp.type = f.kind === "integer" ? "number" : f.kind;
-        inp.placeholder = f.hint || ""; inp.maxLength = 64;
+        if (f.kind !== "textarea") inp.type = f.kind === "integer" ? "number" : f.kind;
+        inp.placeholder = f.hint || ""; inp.maxLength = f.kind === "textarea" ? 4000 : 64;
         if (f.bounds) { [inp.min,inp.max] = f.bounds; inp.step = f.kind === "integer" ? "1" : "any"; }
       }
       if (params[f.key] != null || f.default != null) inp.value = params[f.key] ?? f.default;
@@ -184,6 +221,8 @@
     if (saved.length >= 30) return message("最多可收藏 30 组条件，请先移除一组。");
     saved.push(s); message("已收藏这组查询条件。"); persist();
   };
+  $("image-close").onclick = () => $("lightbox").close();
+  $("lightbox").onclose = () => $("image-full").removeAttribute("src");
   function drawResults() {
     const draw = (r, fixed) => {
       const el = elem("article",null,"result"), head = elem("div",null,"toolbar");
@@ -196,7 +235,16 @@
       for (const part of r.parts) {
         if (part.text != null) el.append(elem("pre",part.text));
         else if (/^data:image\/(png|gif|jpeg|webp);base64,/.test(part.image)) {
-          const img = elem("img"); img.src = part.image; img.alt = r.title; el.append(img);
+          const imageButton = button("", () => {
+            $("image-title").textContent = r.title;
+            $("image-full").src = part.image;
+            $("image-full").alt = r.title;
+            $("lightbox").showModal();
+          });
+          imageButton.className = "zoom-image";
+          imageButton.setAttribute("aria-label", "查看原图：" + r.title);
+          const img = elem("img"); img.src = part.image; img.alt = r.title;
+          imageButton.append(img,elem("small","查看原图")); el.append(imageButton);
         }
       }
       return el;
@@ -212,11 +260,12 @@
     const key = $("action").value, item = find(key), params = queryParams();
     if (!item || !$("query-form").reportValidity()) return;
     const v = ++queryVersion;
+    current = null; drawResults();
     $("run").disabled = true; $("result-status").textContent = "正在查询「" + item.title + "」…";
     try {
       const data = await api("query/" + key,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(params)});
       if (v !== queryVersion) return;
-      current = {title:item.title,conditions:Object.values(params).join(" · "),when:new Date().toLocaleTimeString("zh-CN"),
+      current = {key,title:item.title,conditions:Object.entries(params).filter(([k]) => k !== "quoted").map(([,v]) => v).join(" · "),when:new Date().toLocaleTimeString("zh-CN"),
         parts:data.parts.length ? data.parts : [{text:"数据源暂无结果。"}]};
       $("result-status").textContent = ""; drawResults();
     } catch (e) { if (v === queryVersion) $("result-status").textContent = e.message; }
@@ -251,6 +300,15 @@
     applied = Object.fromEntries([...new FormData($("history-form"))].filter(([,v]) => v !== ""));
     archive(1);
   }
+  document.querySelectorAll(".history-dates button").forEach(b => b.onclick = () => {
+    const days = Number(b.dataset.days);
+    const form = $("history-form");
+    const beijingDate = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"});
+    const today = Date.now();
+    form.elements.start.value = days ? beijingDate.format(today - (days-1)*86400000) : "";
+    form.elements.end.value = days ? beijingDate.format(today) : "";
+    applyFilters();
+  });
   $("history-form").onsubmit = e => { e.preventDefault(); applyFilters(); };
   $("history-form").onreset = () => setTimeout(applyFilters,0);
   $("next").onclick = () => archive(historyPage + 1);
@@ -310,6 +368,7 @@
     let [next, key] = location.hash.slice(1).split("/");
     if (!["live","query","history","admin"].includes(next)) next = "live";
     tab = next; message("");
+    ++queryVersion; $("run").disabled = false;
     document.querySelectorAll(".panel").forEach(p => { p.hidden = p.id !== tab; });
     document.querySelectorAll("nav a").forEach(a => {
       if (a.hash === "#" + tab) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
@@ -318,11 +377,13 @@
       live();
       try { await loadCatalog(); renderSaved(); } catch (e) { $("home-saves").textContent = e.message; }
     } else if (tab === "query") {
-      ++queryVersion; $("run").disabled = false; $("result-status").textContent = "";
+      $("result-status").textContent = "";
       try {
         await loadCatalog(); if (v !== routeVersion) return;
         const preset = selectionPending; selectionPending = null;
-        controls(find(key) || catalog[0], preset?.params); drawResults(); renderSaved();
+        const item = find(key) || catalog[0];
+        if (current && current.key !== item.key) current = null;
+        controls(item, preset?.params); filterQueries(); drawResults(); renderSaved();
         if (preset) run();
       } catch (e) { message(e.message); }
     } else if (tab === "history") {

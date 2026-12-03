@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -32,7 +33,7 @@ class WorkbenchBrowserTests(unittest.TestCase):
             elif path == "/api/query/radar":
                 name = route.request.post_data_json["name"]
                 queries.append(name)
-                payload = {"parts":[{"text":name+"雷达结果"}]}
+                payload = {"parts":[{"text":name+"雷达结果"}, {"image":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1ioAAAAASUVORK5CYII="}]}
             elif path == "/api/history":
                 q = parse_qs(url.query)
                 p = int(q["page"][0])
@@ -61,11 +62,18 @@ class WorkbenchBrowserTests(unittest.TestCase):
                 page.goto("http://workbench.test"+base+"/")
                 expect(page.get_by_text("观测台",exact=True)).to_be_visible()
                 expect(page.locator("#admin-link")).to_be_hidden()
-                page.get_by_role("link",name="雷达实况",exact=False).click()
+                expect(page.get_by_text("暂无可用预警数据")).to_be_visible()
+                page.get_by_role("link",name="查询台",exact=True).click()
+                page.get_by_label("查找功能").fill("雷达")
+                page.locator("#find-results").get_by_role("link",name="雷达实况").click()
                 page.get_by_label("雷达区域或站名").fill("深圳")
                 page.get_by_role("button",name="收藏条件").click()
                 page.get_by_role("button",name="查询",exact=True).click()
                 expect(page.get_by_text("深圳雷达结果")).to_be_visible()
+                page.get_by_role("button",name="查看原图：雷达实况").click()
+                expect(page.get_by_role("dialog")).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(page.get_by_role("dialog")).not_to_be_visible()
                 page.get_by_role("button",name="固定对照").click()
                 page.get_by_label("雷达区域或站名").fill("香港")
                 page.get_by_role("button",name="查询",exact=True).click()
@@ -95,6 +103,11 @@ class WorkbenchBrowserTests(unittest.TestCase):
                 page.get_by_label("灾害类型").select_option("tsunami")
                 page.get_by_role("button",name="筛选",exact=True).click()
                 expect(page.get_by_text("海啸通报",exact=True)).to_be_visible()
+                page.get_by_role("button",name="近 7 天").click()
+                expect(page.get_by_label("开始日期")).to_have_value(re.compile(r"\d{4}-\d{2}-\d{2}"))
+                expect(page.get_by_label("灾害类型")).to_have_value("tsunami")
+                page.get_by_role("button",name="不限日期").click()
+                expect(page.get_by_label("结束日期")).to_have_value("")
                 self.assertEqual(errors,[])
             finally:
                 browser.close()

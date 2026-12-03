@@ -132,7 +132,16 @@ def mount_webui(app, host=None):
                 raise HTTPException(429, "查询繁忙，请稍后重试")
             async with slots:
                 try:
-                    parts = await asyncio.wait_for(run_query(current, item, args), timeout=90)
+                    if key == "stats":
+                        # Group and private delivery targets are not member-visible web data.
+                        text = current.disaster_service.statistics_manager.get_summary(include_sessions=False)
+                        return {"parts": [{"text": text}]}
+                    if key == "local-motion":
+                        quoted, *coordinates = args
+                        work = run_query(current, item, coordinates, quoted=quoted)
+                    else:
+                        work = run_query(current, item, args)
+                    parts = await asyncio.wait_for(work, timeout=90)
                 except asyncio.TimeoutError:
                     raise HTTPException(504, "查询超时，请稍后重试") from None
                 except Exception:
@@ -193,7 +202,7 @@ def mount_webui(app, host=None):
         @router.get("/api/qweb/manifest", dependencies=[Depends(admin)])
         async def manifest():
             return {"schema": "qweb.plugin.v1", "id": "disaster-warning", "name": "灾害预警",
-                    "version": "1.6.5", "mount": prefix, "entry": prefix + "/", "embed": prefix + "/embed",
+                    "version": "1.6.8", "mount": prefix, "entry": prefix + "/", "embed": prefix + "/embed",
                     "tools": prefix + "/api/qweb/tools", "api": prefix + "/api",
                     "chat": {"provider": "qweb", "endpoint": "/qweb/chat", "billing": "host_account"},
                     "capabilities": ["disaster.eew", "disaster.queries", "disaster.history", "disaster.admin"]}
