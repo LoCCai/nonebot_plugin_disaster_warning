@@ -1,4 +1,4 @@
-"""Translate reply chains and send background alerts to their original bot only."""
+"""Translate replies on their original event and alerts on the configured route."""
 from __future__ import annotations
 
 import asyncio
@@ -93,11 +93,28 @@ class Context:
         if active and active[0] is asyncio.current_task() and active[1].unified_msg_origin == session:
             incoming = active[1]
             bot, target = incoming.bot, incoming.event
+            await to_uniseg(chain.chain, bot.adapter.get_name() == "OneBot V11").send(target, bot=bot)
         else:
-            adapter, bot_id, data = decode_session(session)
-            bot = get_bot(bot_id)
-            if bot.adapter.get_name() != adapter:
-                raise ValueError("预警目标与在线机器人的协议不一致")
-            target = uniseg.Target(**data, adapter=adapter, self_id=bot_id)
-        await to_uniseg(chain.chain, bot.adapter.get_name() == "OneBot V11").send(target, bot=bot)
+            await self._send_original(session, chain)
         return True
+
+    async def send_alert(self, session, chain, key):
+        from .proactive import AlertDeliveryStopped, deliver
+
+        try:
+            routed = await deliver(session, chain, key, self._send_original)
+        except AlertDeliveryStopped:
+            raise
+        except Exception as exc:
+            raise AlertDeliveryStopped(f"预警群路由不可用（{type(exc).__name__}）") from exc
+        if routed is None:
+            return await self.send_message(session, chain)
+        return routed
+
+    async def _send_original(self, session, chain):
+        adapter, bot_id, data = decode_session(session)
+        bot = get_bot(bot_id)
+        if bot.adapter.get_name() != adapter:
+            raise ValueError("预警目标与在线机器人的协议不一致")
+        target = uniseg.Target(**data, adapter=adapter, self_id=bot_id)
+        return await to_uniseg(chain.chain, adapter == "OneBot V11").send(target, bot=bot)

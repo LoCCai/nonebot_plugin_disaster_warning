@@ -159,6 +159,7 @@ class PushFlowHandler:
             passed_sessions=passed_sessions,
             session_message_format_config=session_message_format_config,
             session_display_timezone_map=session_display_timezone_map,
+            alert_key=execution_result.get("alert_key"),
         )
 
         # 打印本次推送的中文日志摘要 (如通过几个，拦截几个，什么原因拦截等)
@@ -236,6 +237,7 @@ class PushFlowHandler:
         passed_sessions: list[str],
         session_message_format_config: dict[str, dict[str, Any]],
         session_display_timezone_map: dict[str, str] | None = None,
+        alert_key=None,
     ) -> None:
         """为需要拆分地图的事件按配置分组异步派发地图推送。
 
@@ -306,6 +308,7 @@ class PushFlowHandler:
                     sessions,
                     grouped_config[config_key],
                     display_timezone=grouped_timezone[config_key],
+                    alert_key=alert_key,
                 )
             )
 

@@ -17,7 +17,7 @@ class SessionSender:
         # 发送器只包装 AstrBot 上下文，不额外持有复杂发送状态。
         self.context = context
 
-    async def send(self, session: str, message) -> None:
+    async def send(self, session: str, message, *, alert_key=None) -> None:
         """发送消息到指定会话。
 
         AstrBot 的 context.send_message 会在找不到目标平台实例时返回 False，
@@ -25,7 +25,10 @@ class SessionSender:
         “框架未实际投递”的场景误统计为成功。
         """
         # 所有消息最终都从这里落到具体会话发送能力，便于后续集中扩展重试或限速。
-        sent = await self.context.send_message(session, message)
+        if alert_key is None:
+            sent = await self.context.send_message(session, message)
+        else:
+            sent = await self.context.send_alert(session, message, alert_key)
         if sent is False:
             raise SessionSendFailedError(
                 f"AstrBot 未找到可处理会话 {session} 的平台实例，消息未发送"

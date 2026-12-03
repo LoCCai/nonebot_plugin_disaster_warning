@@ -728,6 +728,7 @@ class MessageBuildService:
         target_sessions: list[str],
         config: dict[str, Any],
         display_timezone: str = "",
+        *, alert_key=None,
     ) -> None:
         """后台渲染并发送分离的地图图片。
 
@@ -772,7 +773,9 @@ class MessageBuildService:
             for session in target_sessions:
                 session_log = self.manager._get_session_log_str(session)
                 try:
-                    await self.manager.session_sender.send(session, map_message)
+                    await self.manager.session_sender.send(
+                        session, map_message, alert_key=["map", alert_key] if alert_key else None
+                    )
                 except Exception as e:
                     logger.error(f"[灾害预警] 分离地图发送到 {session_log} 失败: {e}")
         except Exception as e:

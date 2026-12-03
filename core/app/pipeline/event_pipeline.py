@@ -10,6 +10,7 @@ import asyncio
 from ....nb2 import messages as Comp
 from ....nb2.host import logger
 from ....nb2.messages import MessageChain
+from ....nb2.proactive import AlertBatch, AlertDeliveryStopped, event_key, select_sessions
 
 from ....utils.plugin_logger import plugin_logger
 from ...domain.event_models import (
@@ -128,6 +129,15 @@ class EventPipeline:
             event.event, WeatherEvent
         ):
             target_sessions = self.service.session_config_manager.list_target_sessions()
+
+            def eligible(session):
+                config = self.service.session_config_manager.get_effective_config(session)
+                return config.get("push_enabled", True) and self.service.message_manager.evaluate_push_decision(
+                    event, runtime_config=config, session_id=session, emit_filter_log=False,
+                    commit_state=False,
+                ).accepted
+
+            target_sessions = await select_sessions(target_sessions, eligible)
             # 按会话分别判断是否聚合
             aggregated_sessions: set[str] = set()
             non_aggregated_sessions: list[str] = []
@@ -135,6 +145,8 @@ class EventPipeline:
                 runtime_config = (
                     self.service.session_config_manager.get_effective_config(session)
                 )
+                if runtime_config.get("push_enabled", True) is False:
+                    continue
                 if self._weather_aggregation.should_aggregate(
                     event, session, runtime_config
                 ):
@@ -306,6 +318,9 @@ class EventPipeline:
         message_manager = self.service.message_manager
         session_config_getter = self.service.session_config_manager.get_effective_config
         runtime_config = session_config_getter(session)
+        if (session not in self.service.session_config_manager.list_target_sessions()
+                or runtime_config.get("push_enabled", True) is False):
+            return 0, [], []
         # 统一会话日志字符串（私聊/群聊 ID (备注名)），与推送执行链保持一致。
         session_log = message_manager._get_session_log_str(session)
 
@@ -457,10 +472,13 @@ class EventPipeline:
 
                 chain = MessageChain([nodes])
                 try:
-                    await message_manager.session_sender.send(session, chain)
+                    batch_key = AlertBatch(tuple(event_key(entry.event) for entry, message in batch if message.chain))
+                    await message_manager.session_sender.send(session, chain, alert_key=batch_key)
                     sent_nodes += 1
                     # 该节点发送成功：节点内实际加入内容的条目即为成功发出
                     sent_entry_count += len(batch)
+                except AlertDeliveryStopped as e:
+                    logger.warning(f"[灾害预警] 聚合预警本次已结束（{session_log}）：{e}")
                 except Exception as e:
                     # 单个节点发送失败不应中断整轮推送（如插件停止/网络瞬时异常时
                     # 框架可能拒绝发送，但这不代表平台不支持合并转发）。
@@ -477,14 +495,6 @@ class EventPipeline:
             # 不归属于任何节点，因此在节点循环结束后合并，走失败重试路径
             # （累计重试计数，达到上限后丢弃），避免瞬时构建错误把预警静默丢弃。
             failed_entries.extend(build_failed_entries)
-
-            if sent_nodes == 0 and failed_nodes > 0:
-                # 全部节点都发送失败：向上抛出，让调用方感知到平台当前不可用，
-                # 避免"假装成功"导致用户完全收不到任何预警。
-                raise RuntimeError(
-                    f"气象预警合并转发全部发送失败 ({session_log}): "
-                    f"{failed_nodes}/{node_count} 个节点失败"
-                )
 
             # 节点未满回退：完整节点之后剩余的条目
             # 本轮未发送，放回缓冲区等待下次推送窗口凑满后再发。
@@ -524,14 +534,18 @@ class EventPipeline:
             return sent_entry_count, deferred_entries, failed_entries
         else:
             # 逐条发送（降级路径）
+            sent = 0
             for entry, message in built_messages:
                 try:
-                    await message_manager.session_sender.send(session, message)
+                    await message_manager.session_sender.send(session, message, alert_key=event_key(entry.event))
+                    sent += 1
+                except AlertDeliveryStopped as e:
+                    logger.warning(f"[灾害预警] 聚合预警本次已结束（{session_log}）：{e}")
                 except Exception as e:
                     logger.error(
                         f"[灾害预警] 聚合推送逐条发送失败: {e}, 事件: {entry.event.id}"
                     )
-                    raise
+                    build_failed_entries.append(entry)
             # 返回实际成功发送的条目数（供聚合服务统计真实转发量）；
             # 构建失败条目同样并入失败重试路径，避免瞬时构建错误把预警静默丢弃。
-            return len(built_messages), [], build_failed_entries
+            return sent, [], build_failed_entries

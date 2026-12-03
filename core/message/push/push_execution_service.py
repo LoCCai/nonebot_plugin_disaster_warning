@@ -13,6 +13,7 @@ from typing import Any
 from ....nb2.host import logger
 from ....nb2.messages import MessageChain
 from ....nb2.messages import Plain
+from ....nb2.proactive import AlertDeliveryStopped, event_key, select_sessions
 
 from ....utils.emoji_filter import EMOJI_FILTER_MODE_DEFAULT
 from ...domain.event_models import EventEnvelope
@@ -184,6 +185,10 @@ class PushExecutionService:
             filter_reason_stats=filter_reason_stats,
             filter_reason_detail_stats=filter_reason_detail_stats,
         )
+        alert_key = event_key(event) if push_candidates and commit_state else None
+        if alert_key:
+            selected = set(await select_sessions(s for s, _ in push_candidates))
+            push_candidates = [(s, cfg) for s, cfg in dict(push_candidates).items() if s in selected]
         # 会话级展示时区映射：供分离地图渲染时对齐各会话文本时间。
         session_display_timezone_map: dict[str, str] = {
             session: str((runtime_config or {}).get("display_timezone") or "UTC+8")
@@ -392,8 +397,11 @@ class PushExecutionService:
                 # 获取复用或动态渲染的图片/卡片消息链
                 message = await get_or_build_message(runtime_config)
                 # 调用底座 Session 发送器下发消息
-                await self.manager.session_sender.send(session, message)
+                await self.manager.session_sender.send(session, message, alert_key=alert_key)
                 return True, session, runtime_config.get("message_format", {}), None
+            except AlertDeliveryStopped as exc:
+                logger.warning(f"[灾害预警] {session_log}: {exc}")
+                return False, session, None, str(exc)
             except Exception as e:
                 error_name = type(e).__name__
 
@@ -417,7 +425,7 @@ class PushExecutionService:
                 if fallback_message is not None:
                     try:
                         await self.manager.session_sender.send(
-                            session, fallback_message
+                            session, fallback_message, alert_key=alert_key
                         )
                         if self._is_rich_media_transfer_failure(e):
                             logger.warning(
@@ -476,6 +484,7 @@ class PushExecutionService:
         self.manager.last_success_sessions = passed_sessions
         return {
             "success": push_success_count > 0,
+            "alert_key": alert_key,
             "push_success_count": push_success_count,
             "passed_sessions": passed_sessions,
             "session_message_format_config": session_message_format_config,

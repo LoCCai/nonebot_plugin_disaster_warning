@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from ....nb2 import messages as Comp
 from ....nb2.host import logger
 from ....nb2.messages import MessageChain
+from ....nb2.proactive import select_sessions
 
 
 class MessageSystemNotificationService:
@@ -40,10 +43,11 @@ class MessageSystemNotificationService:
         msg_chain = MessageChain([Comp.Plain(message)])
         success_count = 0
         # 遍历目标会话并同步下发纯文本提示
-        for session in sessions:
+        notice_key = "notice:" + uuid4().hex
+        for session in await select_sessions(sessions):
             session_log = self.manager._get_session_log_str(session)
             try:
-                await self.manager.session_sender.send(session, msg_chain)  # 发送消息
+                await self.manager.session_sender.send(session, msg_chain, alert_key=notice_key)
                 success_count += 1
             except Exception as e:
                 logger.error(f"[灾害预警] 系统提示消息发送到 {session_log} 失败: {e}")
