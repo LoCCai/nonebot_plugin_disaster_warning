@@ -24,6 +24,18 @@ from nonebot_plugin_disaster_warning.nb2 import messages, qweb, web_history, web
 
 
 class WorkbenchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_member_command_only_dispatches_bounded_read_queries(self):
+        service = NS(get_eew_query_text=lambda: "机构状态")
+        bot = NS(context=NS(send_message=AsyncMock(side_effect=AssertionError("unsolicited push"))), disaster_service=service)
+        with patch("nonebot_plugin_disaster_warning.nb2.runtime.plugin", return_value=bot):
+            self.assertEqual(await queries.run_member_command("地震预警查询", ""), [{"text": "机构状态"}])
+            for name, value in [("地震列表查询", "cenc 999 text"), ("灾害预警推送开关", ""), ("雷达列表", "extra")]:
+                with self.assertRaises(ValueError):
+                    await queries.run_member_command(name, value)
+            with patch.object(queries, "run_query", new_callable=AsyncMock) as existing:
+                await queries.run_member_command("最低气温排行", "昨天15时")
+                existing.assert_awaited_once_with(bot, queries.CATALOG["rank"], ["最低气温", "昨天15时"])
+
     async def test_history_projects_only_six_columns_and_filters_current_version(self):
         async with aiosqlite.connect(":memory:") as db:
             await db.execute("""CREATE TABLE events (id INTEGER, unique_id, real_event_id, type,

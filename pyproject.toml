@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nonebot-plugin-disaster-warning"
-version = "1.6.5"
+version = "1.6.6"
 description = "多数据源灾害预警与气象查询的 NoneBot2 适配"
 readme = "README.md"
 requires-python = ">=3.10"

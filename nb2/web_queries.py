@@ -206,3 +206,42 @@ async def run_query(plugin, item, args):
         async for chain in results:
             await sink.send_message("qweb", chain)
     return sink.parts
+
+
+# Only public queries may be invoked without a platform administrator event.
+MEMBER_QUERIES = {
+    "地震列表查询": "earthquakes", "地震动预测": "ground-motion",
+    "JMA震央分布": "jma", "JMA震央分布绘图": "jma-plot", "snet": "snet",
+    "生成沙滩球": "beachball", "节面解析": "nodal-plane",
+    "雷达": "radar", "雷达动图": "radar-loop", "雷达列表": "radar-sites",
+    "降水量预报": "rain", "降水量预报动图": "rain-loop",
+    "气温排行": "rank", "最低气温排行": "rank", "降水排行": "rank", "风速排行": "rank",
+    "气象站实况": "station", "气象站历史": "station-history", "气象站列表": "station-sites",
+    "空气质量": "aqi", "空气质量排行": "aqi-rank", "空气质量列表": "aqi-cities",
+    "台风信息查询": "typhoon", "地震预警查询": "eew", "气象预警查询": "weather-alarm",
+}
+
+
+async def run_member_command(name: str, argument: str):
+    """Run a public command using its verified canonical name and its original result channel."""
+    from .runtime import plugin
+
+    key = MEMBER_QUERIES.get(name)
+    if key is None or not isinstance(argument, str) or len(argument) > 160:
+        raise ValueError("未知预警查询或参数过长")
+    values = argument.strip().split()
+    if key == "eew":
+        item = action(key, "地震", name, "handle_query_earthquake_warning")
+    elif key == "weather-alarm":
+        item = action(key, "气象", name, "handle_query_weather_alarm", field("keyword", "地区", optional=True),
+                      *(field(option, "筛选条件", optional=True) for option in ("a", "b", "c")))
+    else:
+        item = CATALOG[key]
+    if key == "rank":
+        values.insert(0, name.removesuffix("排行"))
+    fields = item["fields"]
+    if len(values) > len(fields):
+        raise ValueError("查询参数过多，请按菜单示例填写")
+    raw = {field["key"]: value for field, value in zip(fields, values)}
+    args = arguments(item, raw)
+    return await run_query(plugin(), item, args)
