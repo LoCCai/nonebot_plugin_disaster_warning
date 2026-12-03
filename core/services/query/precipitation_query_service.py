@@ -23,7 +23,7 @@ from typing import Any
 
 from PIL import Image
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...network.http.nmc_precipitation_client import (
     NmcPrecipitationClient,

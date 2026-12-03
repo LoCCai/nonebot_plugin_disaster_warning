@@ -20,7 +20,7 @@
 
 from __future__ import annotations
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .cn_seis_int_loc_loader import get_flat_index as get_cn_flat_index
 from .intensity_service import IntensityService

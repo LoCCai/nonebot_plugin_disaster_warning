@@ -8,7 +8,7 @@ import secrets
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from .....utils.geolocation import close_geoip_session
 from ....services.config.config_service import ConfigAccessor

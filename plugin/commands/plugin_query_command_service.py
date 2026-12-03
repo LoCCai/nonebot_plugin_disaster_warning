@@ -16,9 +16,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-import astrbot.api.message_components as Comp
-from astrbot.api import logger
-from astrbot.api.event import MessageChain
+from ...nb2 import messages as Comp
+from ...nb2.host import logger
+from ...nb2.messages import MessageChain
 
 from ...core.app.services import format_earthquake_list_text, quoted_plain_result
 from ...core.domain.earthquake.cmt_normalize import (

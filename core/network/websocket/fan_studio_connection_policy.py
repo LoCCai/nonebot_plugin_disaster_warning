@@ -20,7 +20,7 @@ import json
 from enum import Enum
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 # 主通道：聚合 /all
 FAN_PRIMARY_CONNECTION = "fan_studio_all"

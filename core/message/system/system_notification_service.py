@@ -9,9 +9,9 @@
 
 from __future__ import annotations
 
-import astrbot.api.message_components as Comp
-from astrbot.api import logger
-from astrbot.api.event import MessageChain
+from ....nb2 import messages as Comp
+from ....nb2.host import logger
+from ....nb2.messages import MessageChain
 
 
 class MessageSystemNotificationService:

@@ -5,7 +5,7 @@ IP地理定位工具
 
 import aiohttp
 
-from astrbot.api import logger
+from ..nb2.host import logger
 
 # 模块级共享会话，防止高频查询时重复创建和销毁 session 对象从而耗尽系统文件句柄
 _geoip_session: aiohttp.ClientSession | None = None

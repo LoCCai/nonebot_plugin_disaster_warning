@@ -8,19 +8,8 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib import metadata as importlib_metadata
-from pathlib import Path
 
-# 优先使用标准库 tomllib；若运行环境较旧，则回退到 tomli
-try:
-    import tomllib
-except ImportError:
-    try:
-        import tomli as tomllib
-    except ImportError:
-        tomllib = None
-
-import astrbot
-from astrbot.api import logger
+from ..nb2.host import logger
 
 
 @dataclass(frozen=True)
@@ -98,133 +87,13 @@ def get_plugin_name() -> str:
     return "astrbot_plugin_disaster_warning"
 
 
-def _build_unknown_version_info(
-    default: str = "unknown", error: str = "all_methods_failed"
-) -> AstrBotVersionInfo:
-    """构造未知版本探测结果。"""
-    return AstrBotVersionInfo(version=default, source="unknown", error=error)
-
-
-def _get_astrbot_version_from_core_config() -> AstrBotVersionInfo | None:
-    """优先从 AstrBot 运行时核心配置模块读取版本。"""
-    # 尝试兼容不同包结构设计的 AstrBot 核心配置模块
-    module_candidates = (
-        "astrbot.core.config",
-        "astrbot.core.config.default",
-    )
-
-    for module_name in module_candidates:
-        try:
-            module = __import__(module_name, fromlist=["VERSION"])
-            version = str(getattr(module, "VERSION", "")).strip()
-            if version:
-                return AstrBotVersionInfo(version=version, source="core_config")
-        except Exception as exc:
-            logger.debug(
-                "[灾害预警] 从 %s 读取 AstrBot VERSION 失败: %s",
-                module_name,
-                exc,
-            )
-
-    return None
-
-
-def _get_astrbot_version_from_distribution() -> AstrBotVersionInfo | None:
-    """从 AstrBot 安装分发元数据读取版本。"""
-    # 针对已打包发布形态安装的环境进行探测
-    for dist_name in ("AstrBot", "astrbot"):
-        try:
-            version = str(importlib_metadata.version(dist_name)).strip()
-            if version:
-                return AstrBotVersionInfo(version=version, source="distribution")
-        except importlib_metadata.PackageNotFoundError:
-            logger.debug("[灾害预警] 未找到 AstrBot 分发元数据: %s", dist_name)
-        except Exception as exc:
-            logger.debug(
-                "[灾害预警] 读取 AstrBot 分发元数据失败 (%s): %s",
-                dist_name,
-                exc,
-            )
-
-    return None
-
-
-def _get_astrbot_version_from_cli_module() -> AstrBotVersionInfo | None:
-    """从 AstrBot CLI 模块常量读取版本。"""
-    # 尝试从命令行入口模块中直接解析 __version__ 属性
-    try:
-        from astrbot.cli import __version__ as cli_version
-
-        version = str(cli_version).strip()
-        if version:
-            return AstrBotVersionInfo(version=version, source="cli_module")
-        logger.debug("[灾害预警] astrbot.cli.__version__ 为空")
-    except Exception as exc:
-        logger.debug(f"[灾害预警] 导入 astrbot.cli.__version__ 失败: {exc}")
-
-    return None
-
-
-def _get_astrbot_version_from_pyproject(default: str = "unknown") -> AstrBotVersionInfo:
-    """从 AstrBot 安装目录附近的 pyproject.toml 中兜底读取版本。"""
-    try:
-        # 从 astrbot 包路径定位 pyproject.toml
-        astrbot_path = Path(astrbot.__file__).resolve().parent.parent
-        pyproject_path = astrbot_path / "pyproject.toml"
-
-        if not pyproject_path.exists():
-            logger.debug(
-                f"[灾害预警] 无法读取 AstrBot 版本，pyproject.toml 不存在: {pyproject_path}"
-            )
-            return _build_unknown_version_info(default, "pyproject_missing")
-
-        if tomllib is None:
-            logger.warning(
-                "[灾害预警] 未找到 tomllib 或 tomli 模块，无法解析 AstrBot 版本"
-            )
-            return _build_unknown_version_info(default, "tomllib_unavailable")
-
-        with open(pyproject_path, "rb") as f:
-            data = tomllib.load(f)
-
-        # 尝试标准 PEP 621 的 project.version 节点
-        project_version = str(data.get("project", {}).get("version", "")).strip()
-        if project_version:
-            return AstrBotVersionInfo(version=project_version, source="pyproject")
-
-        # 尝试 Poetry 定义的 tool.poetry.version 节点
-        poetry_version = str(
-            data.get("tool", {}).get("poetry", {}).get("version", "")
-        ).strip()
-        if poetry_version:
-            return AstrBotVersionInfo(version=poetry_version, source="pyproject")
-
-        logger.debug(
-            f"[灾害预警] pyproject.toml 中未找到可用的 AstrBot 版本字段: {pyproject_path}"
-        )
-        return _build_unknown_version_info(default, "pyproject_version_missing")
-
-    except Exception as e:
-        logger.debug(f"[灾害预警] 获取 AstrBot 版本时出错: {e}")
-        return _build_unknown_version_info(default, "pyproject_parse_failed")
-
-
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=1)
 def get_astrbot_version_info(default: str = "unknown") -> AstrBotVersionInfo:
-    """获取带来源与错误码的 AstrBot 版本探测结果。"""
-    # 逐个探测器尝试，按可靠性优先级从高到低回退
-    for resolver in (
-        _get_astrbot_version_from_core_config,
-        _get_astrbot_version_from_distribution,
-        _get_astrbot_version_from_cli_module,
-    ):
-        version_info = resolver()
-        if version_info is not None:
-            return version_info
-
-    return _get_astrbot_version_from_pyproject(default)
+    try:
+        return AstrBotVersionInfo(importlib_metadata.version("nonebot2"), "nonebot2")
+    except importlib_metadata.PackageNotFoundError:
+        return AstrBotVersionInfo(default, "nonebot2", "distribution missing")
 
 
 def get_astrbot_version(default: str = "unknown") -> str:
-    """获取 AstrBot 版本号字符串。"""
     return get_astrbot_version_info(default).version

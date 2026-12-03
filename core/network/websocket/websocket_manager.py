@@ -13,7 +13,7 @@ from typing import Any
 import aiohttp
 from aiohttp import ClientWebSocketResponse
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...services.telemetry.telemetry_utils import track_error_safely
 from .fan_studio_connection_policy import (

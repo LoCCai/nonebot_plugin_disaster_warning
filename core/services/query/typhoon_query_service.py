@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...domain.typhoon import clean_text, to_fan_id
 from .typhoon_data_adapter import (

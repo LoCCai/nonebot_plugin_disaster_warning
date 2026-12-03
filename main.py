@@ -2,16 +2,13 @@ import asyncio
 import time
 from typing import Any
 
-import astrbot.api.message_components as Comp
-from astrbot.api import AstrBotConfig, logger
-from astrbot.api.event import AstrMessageEvent, MessageChain, filter
-from astrbot.api.star import Context, Star
+from .nb2 import messages as Comp
+from .nb2.host import Settings as AstrBotConfig, logger
+from .nb2.messages import MessageChain
+from .nb2.transport import Incoming as AstrMessageEvent, Context
+from .nb2.commands import command
 
 from .core.app.disaster_service import get_disaster_service
-from .core.app.runtime.boot_marker import (
-    is_first_boot_in_process,
-    mark_astrbot_loaded,
-)
 from .core.network.admin.host.web_server import WebAdminServer
 from .core.services.telemetry.telemetry_service import TelemetryManager
 from .core.services.telemetry.telemetry_utils import track_error_safely
@@ -24,11 +21,11 @@ from .utils.banner import print_banner
 from .utils.plugin_logger import plugin_logger
 
 
-class DisasterWarningPlugin(Star):
+class DisasterWarningPlugin:
     """多数据源灾害预警插件，支持地震、海啸、气象预警"""
 
     def __init__(self, context: Context, config: AstrBotConfig) -> None:
-        super().__init__(context)
+        self.context = context
         # main.py 现在主要承担 AstrBot 插件入口壳职责，
         # 具体生命周期和命令实现分别下沉到 plugin/ 子服务中。
         self.config: AstrBotConfig = config
@@ -74,22 +71,8 @@ class DisasterWarningPlugin(Star):
                 self.config, self.context
             )
 
-            # 区分首次启动/进程重启与插件重载：
-            # - 首次启动/进程重启：AstrBot 尚未加载完成，推迟静默武装，
-            #   真正武装在 start() 内部 ws_manager.start() 之后、建连任务创建
-            #   之前完成（协调器先进入 PENDING 吸收模式），避免硬超时被
-            #   AstrBot 加载耗时或数据库初始化提前耗尽；
-            # - 插件重载：AstrBot 已就绪，立即武装（默认 60 秒兜底）。
-            first_boot = is_first_boot_in_process()
-            if first_boot:
-                logger.info(
-                    "[灾害预警] 检测到 AstrBot 首次启动/进程重启，"
-                    "静默启动将等待 AstrBot 加载完成钩子触发"
-                )
-            # 启动服务使用后台 task 承载，这样插件 initialize() 不会长期阻塞 AstrBot 的启动流程。
-            self._service_task = asyncio.create_task(
-                self.disaster_service.start(defer_silence_arm=first_boot)
-            )
+            # NoneBot 的启动钩子中即可启动数据源并武装静默期。
+            self._service_task = asyncio.create_task(self.disaster_service.start(defer_silence_arm=False))
 
             # 遥测相关初始化放在 disaster_service 创建之后，确保能把 telemetry 引用回注到服务层。
             self._lifecycle_service.setup_telemetry()
@@ -200,7 +183,7 @@ class DisasterWarningPlugin(Star):
     # 1. 帮助入口
     # ======================================================================
 
-    @filter.command("灾害预警")
+    @command("灾害预警")
     async def disaster_warning_help(self, event: AstrMessageEvent):
         """灾害预警插件帮助"""
         # 显式阻止默认 LLM 回退，避免/灾害预警 等命令被 LLM 再次接管。
@@ -306,7 +289,6 @@ class DisasterWarningPlugin(Star):
                 "• /设置所在地 [纬度] [经度] [地名] [范围]\n"
                 "• /灾害预警日志 / 日志导出 [数量] / 日志开关 / 日志清除\n"
                 "• /服务器切换 - 查看/切换数据源主备服务器\n"
-                "• /重启AstrBot - 重启整个 AstrBot 进程\n"
                 "──────────────\n"
                 "📚 更多信息请查阅插件 README 文档"
             ),
@@ -333,7 +315,7 @@ class DisasterWarningPlugin(Star):
     # 2. 地震类指令
     # ======================================================================
 
-    @filter.command("地震列表查询", alias={"地震列表"})
+    @command("地震列表查询", alias={"地震列表"})
     async def query_earthquake_list(
         self,
         event: AstrMessageEvent,
@@ -350,7 +332,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("地震预警查询", alias={"地震预警"})
+    @command("地震预警查询", alias={"地震预警"})
     async def query_earthquake_warning(self, event: AstrMessageEvent):
         """查询各机构地震预警（EEW）状态"""
         async for result in self._query_command_service.handle_query_earthquake_warning(
@@ -358,7 +340,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("地震动预测", alias={"地震动"})
+    @command("地震动预测", alias={"地震动"})
     async def ground_motion_predict(
         self,
         event: AstrMessageEvent,
@@ -383,7 +365,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command(
+    @command(
         "本地地震动预测",
         alias={"本地预测", "卧槽", "卧槽大大大", "本地地震动"},
     )
@@ -401,7 +383,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command(
+    @command(
         "JMA震央分布",
         alias={
             "JMA震中分布",
@@ -425,7 +407,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command(
+    @command(
         "JMA震央分布绘图",
         alias={
             "JMA震中分布绘图",
@@ -451,7 +433,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("snet", alias={"S-Net", "s-net", "Snet", "SNET"})
+    @command("snet", alias={"S-Net", "s-net", "Snet", "SNET"})
     async def query_snet(self, event: AstrMessageEvent, arg: str = ""):
         """查询 NIED S-Net 海底震度分布（可调试：random/7/6+/...）"""
         async for result in self._query_command_service.handle_query_snet(
@@ -460,7 +442,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("生成沙滩球", alias={"沙滩球", "beachball", "球"})
+    @command("生成沙滩球", alias={"沙滩球", "beachball", "球"})
     async def generate_beachball(
         self,
         event: AstrMessageEvent,
@@ -481,7 +463,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("节面解析", alias={"节面成分解析"})
+    @command("节面解析", alias={"节面成分解析"})
     async def parse_nodal_plane(
         self,
         event: AstrMessageEvent,
@@ -502,7 +484,7 @@ class DisasterWarningPlugin(Star):
     # 3. 气象类指令
     # ======================================================================
 
-    @filter.command("气象预警查询", alias={"气象预警"})
+    @command("气象预警查询", alias={"气象预警"})
     async def query_weather_alarm(
         self,
         event: AstrMessageEvent,
@@ -521,7 +503,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("雷达")
+    @command("雷达")
     async def radar_image(self, event: AstrMessageEvent, name: str = None):
         """查询最新一帧气象雷达图"""
         async for result in self._query_command_service.handle_query_radar(
@@ -529,7 +511,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("雷达动图")
+    @command("雷达动图")
     async def radar_gif(self, event: AstrMessageEvent, name: str = None):
         """查询最近多帧合成循环动图"""
         async for result in self._query_command_service.handle_query_radar_gif(
@@ -537,13 +519,13 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("雷达列表")
+    @command("雷达列表")
     async def radar_list(self, event: AstrMessageEvent):
         """查看全部气象雷达站点列表"""
         async for result in self._query_command_service.handle_query_radar_list(event):
             yield result
 
-    @filter.command("降水量预报", alias={"降水量预报图", "降水预报图", "降水预报"})
+    @command("降水量预报", alias={"降水量预报图", "降水预报图", "降水预报"})
     async def precipitation_image(
         self,
         event: AstrMessageEvent,
@@ -558,7 +540,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("降水量预报动图", alias={"降水预报动图"})
+    @command("降水量预报动图", alias={"降水预报动图"})
     async def precipitation_gif(
         self,
         event: AstrMessageEvent,
@@ -571,7 +553,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("气温排行", alias={"温度排行", "气温榜", "温度榜"})
+    @command("气温排行", alias={"温度排行", "气温榜", "温度榜"})
     async def temperature_rank(self, event: AstrMessageEvent, time_arg: str = None):
         """查询全国实况气温排行 Top10"""
         async for result in self._query_command_service.handle_query_rank(
@@ -579,7 +561,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command(
+    @command(
         "最低气温排行",
         alias={"最低温排行", "最低气温榜", "低温排行", "低温榜"},
     )
@@ -590,7 +572,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("降水排行", alias={"降水榜", "降水量排行", "降水量榜"})
+    @command("降水排行", alias={"降水榜", "降水量排行", "降水量榜"})
     async def rain_rank(self, event: AstrMessageEvent, time_arg: str = None):
         """查询全国实况降水排行 Top10"""
         async for result in self._query_command_service.handle_query_rank(
@@ -598,7 +580,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("风速排行", alias={"风速榜", "风速排行榜"})
+    @command("风速排行", alias={"风速榜", "风速排行榜"})
     async def wind_rank(self, event: AstrMessageEvent, time_arg: str = None):
         """查询全国实况风速排行 Top10"""
         async for result in self._query_command_service.handle_query_rank(
@@ -606,7 +588,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("气象站实况", alias={"实况", "气象站"})
+    @command("气象站实况", alias={"实况", "气象站"})
     async def query_weather_station_real(
         self,
         event: AstrMessageEvent,
@@ -618,7 +600,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("气象站历史", alias={"实况历史"})
+    @command("气象站历史", alias={"实况历史"})
     async def query_weather_station_history(
         self,
         event: AstrMessageEvent,
@@ -631,7 +613,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("气象站列表")
+    @command("气象站列表")
     async def query_weather_station_list(
         self,
         event: AstrMessageEvent,
@@ -645,7 +627,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("空气质量", alias={"AQI", "aqi", "空气质量指数"})
+    @command("空气质量", alias={"AQI", "aqi", "空气质量指数"})
     async def query_aqi(
         self,
         event: AstrMessageEvent,
@@ -658,7 +640,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command(
+    @command(
         "空气质量排行", alias={"AQI排行", "aqi排行", "空气质量排行榜", "空气榜"}
     )
     async def query_aqi_rank(
@@ -672,7 +654,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("空气质量列表", alias={"AQI列表", "aqi列表", "空气质量城市列表"})
+    @command("空气质量列表", alias={"AQI列表", "aqi列表", "空气质量城市列表"})
     async def query_aqi_city_list(
         self,
         event: AstrMessageEvent,
@@ -688,7 +670,7 @@ class DisasterWarningPlugin(Star):
     # 4. 台风类指令
     # ======================================================================
 
-    @filter.command("台风信息查询", alias={"台风查询", "台风信息"})
+    @command("台风信息查询", alias={"台风查询", "台风信息"})
     async def query_typhoon_info(
         self,
         event: AstrMessageEvent,
@@ -709,7 +691,7 @@ class DisasterWarningPlugin(Star):
     # 5. 模拟测试指令
     # ======================================================================
 
-    @filter.command("灾害预警模拟")
+    @command("灾害预警模拟")
     async def simulate_disaster(
         self,
         event: AstrMessageEvent,
@@ -734,36 +716,19 @@ class DisasterWarningPlugin(Star):
     # 6. 运维管理指令（仅管理员）
     # ======================================================================
 
-    @filter.command("灾害预警状态")
+    @command("灾害预警状态")
     async def disaster_status(self, event: AstrMessageEvent):
         """查看灾害预警服务状态"""
         async for result in self._admin_command_service.handle_disaster_status(event):
             yield result
 
-    @filter.command("灾害预警重启", alias={"灾害预警重载"})
+    @command("灾害预警重启", alias={"灾害预警重载"})
     async def disaster_restart(self, event: AstrMessageEvent):
         """重载插件（等价于 AstrBot WebUI 中的重载插件操作）"""
         async for result in self._admin_command_service.handle_disaster_restart(event):
             yield result
 
-    @filter.command(
-        "重启AstrBot",
-        alias={
-            "重启 AstrBot",
-            "重启astrbot",
-            "重启 astrbot",
-            "重载 AstrBot",
-            "重载AstrBot",
-            "重载 astrbot",
-            "重载astrbot",
-        },
-    )
-    async def restart_astrbot(self, event: AstrMessageEvent):
-        """重启整个 AstrBot 进程（等价于 AstrBot WebUI 中的「设置 → 维护 → 重启 AstrBot」）"""
-        async for result in self._admin_command_service.handle_restart_astrbot(event):
-            yield result
-
-    @filter.command("灾害预警重连")
+    @command("灾害预警重连")
     async def disaster_reconnect(self, event: AstrMessageEvent):
         """强制对所有已启用但离线的数据源发起重连"""
         async for result in self._admin_command_service.handle_disaster_reconnect(
@@ -771,25 +736,25 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("灾害预警统计")
+    @command("灾害预警统计")
     async def disaster_stats(self, event: AstrMessageEvent):
         """查看灾害预警详细统计"""
         async for result in self._admin_command_service.handle_disaster_stats(event):
             yield result
 
-    @filter.command("灾害预警统计清除")
+    @command("灾害预警统计清除")
     async def clear_statistics(self, event: AstrMessageEvent):
         """清除统计数据"""
         async for result in self._admin_command_service.handle_clear_statistics(event):
             yield result
 
-    @filter.command("灾害预警推送开关")
+    @command("灾害预警推送开关")
     async def toggle_push(self, event: AstrMessageEvent):
         """开关当前会话的推送"""
         async for result in self._admin_command_service.handle_toggle_push(event):
             yield result
 
-    @filter.command("灾害预警配置")
+    @command("灾害预警配置")
     async def disaster_config(
         self,
         event: AstrMessageEvent,
@@ -802,7 +767,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("设置所在地")
+    @command("设置所在地")
     async def set_location(
         self,
         event: AstrMessageEvent,
@@ -821,13 +786,13 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("灾害预警日志")
+    @command("灾害预警日志")
     async def disaster_logs(self, event: AstrMessageEvent):
         """查看原始消息日志信息"""
         async for result in self._admin_command_service.handle_disaster_logs(event):
             yield result
 
-    @filter.command("灾害预警日志导出", alias={"日志导出"})
+    @command("灾害预警日志导出", alias={"日志导出"})
     async def disaster_log_export(self, event: AstrMessageEvent, count: str = None):
         """导出最近运行日志（脱敏）并上传生成链接"""
         async for result in self._admin_command_service.handle_disaster_log_export(
@@ -835,7 +800,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("灾害预警日志开关")
+    @command("灾害预警日志开关")
     async def toggle_message_logging(self, event: AstrMessageEvent):
         """开关原始消息日志记录"""
         async for result in self._admin_command_service.handle_toggle_message_logging(
@@ -843,7 +808,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("灾害预警日志清除")
+    @command("灾害预警日志清除")
     async def clear_message_logs(self, event: AstrMessageEvent):
         """清除所有原始消息日志"""
         async for result in self._admin_command_service.handle_clear_message_logs(
@@ -851,7 +816,7 @@ class DisasterWarningPlugin(Star):
         ):
             yield result
 
-    @filter.command("服务器切换")
+    @command("服务器切换")
     async def server_switch(
         self, event: AstrMessageEvent, data_source: str = None, preference: str = None
     ):
@@ -876,14 +841,3 @@ class DisasterWarningPlugin(Star):
     ) -> list[Any]:
         """为消息链添加引用回复段（若可用）。"""
         return PluginCommandSupportService.with_quote_reply(event, chain)
-
-    @filter.on_astrbot_loaded()
-    async def on_astrbot_loaded(self):
-        """AstrBot加载完成时的钩子"""
-        # 记录本次进程内已完成 AstrBot 加载，供后续插件重载场景区分使用。
-        mark_astrbot_loaded()
-
-        service = getattr(self, "disaster_service", None)
-        if service is None:
-            logger.debug("[灾害预警] AstrBot 已加载完成，灾害预警服务尚未初始化")
-            return

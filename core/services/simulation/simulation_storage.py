@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .flow_models import SimulationFlow
 
@@ -30,7 +30,7 @@ class SimulationStorage:
         # 兜底回退到 StarTools 插件数据目录，避免“只写内存不落盘、重载后丢失”。
         if data_dir is None:
             try:
-                from astrbot.api.star import StarTools
+                from ....nb2.host import StarTools
 
                 data_dir = StarTools.get_data_dir("astrbot_plugin_disaster_warning")
             except Exception:

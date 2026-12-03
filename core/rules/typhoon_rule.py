@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ...nb2.host import logger
 
 from ..domain.event_models import TyphoonEvent
 from ..domain.typhoon import level_weight, to_float

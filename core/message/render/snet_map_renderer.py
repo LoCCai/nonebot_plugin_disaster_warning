@@ -19,7 +19,7 @@ from typing import Any
 
 from jinja2 import Template
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....core.services.telemetry.telemetry_utils import track_error_safely
 from ....utils.converters import ScaleConverter

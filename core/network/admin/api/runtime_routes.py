@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import Request
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from .....utils.geolocation import fetch_location_from_ip
 from ....services.query.typhoon_query_service import (

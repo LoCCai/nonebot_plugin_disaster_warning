@@ -12,7 +12,7 @@ import math
 
 from PIL import Image, ImageDraw
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 
 class BeachballRenderer:

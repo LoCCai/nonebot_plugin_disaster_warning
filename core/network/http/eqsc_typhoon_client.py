@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .eqsc_http_client import EqscHttpClient
 from .eqsc_token_manager import EqscTokenManager

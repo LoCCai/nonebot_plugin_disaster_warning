@@ -18,7 +18,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.version import get_plugin_version
 from ...services.query.jma_hypo_query_parser import (

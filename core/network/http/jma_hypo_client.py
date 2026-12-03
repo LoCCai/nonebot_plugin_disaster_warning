@@ -22,7 +22,7 @@ from typing import Any
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 JMA_HYPO_BASE = "https://www.jma.go.jp/bosai/hypo/data"
 DEFAULT_CONCURRENCY = 8

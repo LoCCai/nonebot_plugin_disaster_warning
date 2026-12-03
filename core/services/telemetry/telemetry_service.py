@@ -23,8 +23,8 @@ from typing import Any
 
 import aiohttp
 
-from astrbot.api import logger
-from astrbot.api.star import StarTools
+from ....nb2.host import logger
+from ....nb2.host import StarTools
 
 from ....utils.version import get_astrbot_version_info
 

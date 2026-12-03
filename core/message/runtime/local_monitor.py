@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...services.geo.intensity_service import IntensityCalculator
 from ...services.geo.jma_shindo_service import calculate_jma_shindo

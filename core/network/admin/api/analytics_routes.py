@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from ....services.display import build_earthquake_views_from_stats
 from ..payloads.api_response import ApiResponse

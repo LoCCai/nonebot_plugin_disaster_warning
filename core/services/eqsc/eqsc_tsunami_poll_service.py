@@ -13,7 +13,7 @@ import json
 import time
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...app.services.eqsc_channel_service import EqscChannelService
 from ...domain.tsunami.jma_tsunami_normalize import (

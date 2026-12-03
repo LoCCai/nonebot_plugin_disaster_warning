@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.converters import ScaleConverter
 from .intensity_service import IntensityService

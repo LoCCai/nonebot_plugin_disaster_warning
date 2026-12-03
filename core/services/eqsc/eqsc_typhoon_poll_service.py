@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.plugin_logger import plugin_logger
 from ....utils.time_converter import TimeConverter

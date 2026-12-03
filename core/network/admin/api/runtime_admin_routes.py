@@ -7,9 +7,8 @@ from __future__ import annotations
 
 from fastapi import BackgroundTasks
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
-from .....utils.version import get_plugin_name
 from ....services.telemetry.telemetry_utils import track_feature_safely
 from ..payloads.api_response import ApiResponse
 
@@ -118,17 +117,9 @@ def register_runtime_admin_routes(
             if admin_service is None:
                 return ApiResponse.error("插件管理服务未就绪", status_code=503)
 
-            plugin_manager = getattr(
-                getattr(plugin, "context", None), "_star_manager", None
-            )
-            if plugin_manager is None:
-                await _track_admin_feature("web_reload_plugin", {"success": False})
-                return ApiResponse.error("无法获取 AstrBot 插件管理器", status_code=503)
-
-            plugin_name = get_plugin_name()
-            message = admin_service.register_reload_task(
-                background_tasks, plugin_manager, plugin_name
-            )
+            from .....nb2.runtime import schedule_restart
+            background_tasks.add_task(schedule_restart)
+            message = "已安排重载灾害预警服务。"
             await _track_admin_feature("web_reload_plugin", {"success": True})
             return ApiResponse.success({"success": True, "message": message})
         except Exception as e:

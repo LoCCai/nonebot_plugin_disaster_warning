@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-import astrbot.api.message_components as Comp
+from ..nb2 import messages as Comp
 
 
 class PluginCommandSupportService:

@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 try:
     from fastapi import Request
@@ -88,7 +88,7 @@ def _get_storage(disaster_service) -> SimulationStorage:
         # 回退到 StarTools 数据目录，确保草稿始终可落盘，避免重载后丢失。
         if not data_dir:
             try:
-                from astrbot.api.star import StarTools
+                from .....nb2.host import StarTools
 
                 data_dir = StarTools.get_data_dir("astrbot_plugin_disaster_warning")
             except Exception:

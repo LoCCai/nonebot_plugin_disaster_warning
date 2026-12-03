@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.banner import print_startup_summary
 

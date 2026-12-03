@@ -11,7 +11,7 @@ import os
 import platform
 from pathlib import Path
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from ....sources.display_registry import (
     CONNECTION_DISPLAY_NAMES,

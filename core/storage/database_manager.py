@@ -14,7 +14,7 @@ from typing import Any
 
 import aiosqlite
 
-from astrbot.api import logger
+from ...nb2.host import logger
 
 from ...utils.time_converter import TimeConverter
 from ..domain.typhoon.typhoon_ids import to_eqsc_id, to_fan_id

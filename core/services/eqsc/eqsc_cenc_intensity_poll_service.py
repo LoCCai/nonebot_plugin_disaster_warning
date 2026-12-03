@@ -17,7 +17,7 @@ import json
 import time
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.plugin_logger import plugin_logger
 from ...app.services.eqsc_channel_service import EqscChannelService

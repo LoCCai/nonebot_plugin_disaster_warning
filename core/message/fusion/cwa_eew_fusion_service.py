@@ -9,7 +9,7 @@ import asyncio
 import time
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.converters import ScaleConverter
 from ....utils.plugin_logger import plugin_logger

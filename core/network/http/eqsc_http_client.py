@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .eqsc_token_manager import EqscTokenManager
 

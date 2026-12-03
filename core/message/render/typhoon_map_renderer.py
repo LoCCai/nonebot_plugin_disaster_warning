@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....core.services.telemetry.telemetry_utils import track_error_safely
 from ....utils.map_tile_sources import get_tile_subdomains, get_tile_url_js

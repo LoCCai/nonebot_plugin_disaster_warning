@@ -37,7 +37,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 PAGE_BASE = "https://www.nmc.cn"
 IMAGE_BASE = "https://image.nmc.cn"

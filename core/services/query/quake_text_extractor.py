@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 # 仅使用公开 API：Reply 组件（各平台适配器统一产出，含引用内容）
-from astrbot.api.message_components import Plain, Reply
+from ....nb2.messages import Plain, Reply
 
 # 引用消息通常为北京时间（UTC+8）
 _BEIJING_TZ = timezone(timedelta(hours=8))

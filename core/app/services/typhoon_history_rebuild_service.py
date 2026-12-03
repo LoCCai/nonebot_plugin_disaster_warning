@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...domain.event_models import TyphoonEvent
 from ...domain.typhoon import build_typhoon_event_envelope

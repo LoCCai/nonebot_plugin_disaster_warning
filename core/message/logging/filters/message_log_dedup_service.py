@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 
 class MessageLogDedupService:

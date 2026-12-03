@@ -14,8 +14,8 @@ import traceback
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Optional
 
-from astrbot.api import logger
-from astrbot.api.star import StarTools
+from ...nb2.host import logger
+from ...nb2.host import StarTools
 
 if TYPE_CHECKING:
     from ..services.telemetry.telemetry_service import TelemetryManager

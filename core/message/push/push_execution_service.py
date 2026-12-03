@@ -10,9 +10,9 @@ import asyncio
 import json
 from typing import Any
 
-from astrbot.api import logger
-from astrbot.api.event import MessageChain
-from astrbot.api.message_components import Plain
+from ....nb2.host import logger
+from ....nb2.messages import MessageChain
+from ....nb2.messages import Plain
 
 from ....utils.emoji_filter import EMOJI_FILTER_MODE_DEFAULT
 from ...domain.event_models import EventEnvelope

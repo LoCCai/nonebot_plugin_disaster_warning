@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 
-from astrbot.api import logger
+from ...nb2.host import logger
 
 from ..sources.source_catalog import get_source_entry
 

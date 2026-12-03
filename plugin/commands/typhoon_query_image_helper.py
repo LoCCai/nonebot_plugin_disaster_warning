@@ -11,8 +11,8 @@ import os
 import time
 from typing import Any
 
-import astrbot.api.message_components as Comp
-from astrbot.api import logger
+from ...nb2 import messages as Comp
+from ...nb2.host import logger
 
 from ...core.message.push.message_build_service import MessageBuildService
 

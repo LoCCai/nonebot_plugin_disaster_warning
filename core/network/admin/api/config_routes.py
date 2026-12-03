@@ -10,7 +10,7 @@ import os
 import traceback
 from typing import Any
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from ....services.config.config_validation_service import ConfigValidator
 from ..payloads.api_response import ApiResponse

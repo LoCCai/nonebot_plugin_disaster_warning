@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import File, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from ....storage.backup_manager import BackupService
 from ..payloads.api_response import ApiResponse

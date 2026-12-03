@@ -9,7 +9,7 @@ import secrets
 from datetime import datetime
 from typing import Any
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 from ..payloads.api_response import ApiResponse
 

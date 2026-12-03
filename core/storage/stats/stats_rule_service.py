@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.china_regions import province_short
 from ...domain.event_models import (

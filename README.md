@@ -1,3 +1,7 @@
+# 灾害预警 · NoneBot2
+
+安装、会话订阅与配置见 [NoneBot2 部署说明](docs/nonebot2.md)。下方保留上游项目的数据源和功能说明。
+
 <!-- markdownlint-disable MD024 -->
 <!-- markdownlint-disable MD028 -->
 <!-- markdownlint-disable MD029 -->

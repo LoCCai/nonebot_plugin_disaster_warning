@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .flow_models import SimulationFlow, SimulationStep
 from .simulation_builder import SimulationBuilder

@@ -10,7 +10,7 @@ import time
 
 from jinja2 import Template
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.version import get_plugin_version
 

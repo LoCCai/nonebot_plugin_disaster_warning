@@ -1,2 +1,2 @@
-# 灾害预警插件包
-# 这个文件使插件目录成为Python包，支持相对导入
+"""NoneBot2 entry point for the disaster warning service."""
+from .nb2.entry import META as __plugin_meta__

@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...app.services.eqsc_channel_service import EqscChannelService
 from ...services.config.config_service import ConfigAccessor

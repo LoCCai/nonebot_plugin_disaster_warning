@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 # ---------------------------------------------------------------------------
 # 模块级缓存

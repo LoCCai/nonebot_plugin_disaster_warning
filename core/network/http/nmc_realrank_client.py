@@ -26,7 +26,7 @@ from typing import Any
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 PAGE_BASE = "https://www.nmc.cn"
 _RANK_API = "/rest/realrank/{type}/{hour}/{ymdh}"

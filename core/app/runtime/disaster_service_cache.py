@@ -12,7 +12,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...services.identity.event_identity import ensure_utc_datetime
 

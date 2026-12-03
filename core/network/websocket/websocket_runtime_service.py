@@ -10,7 +10,7 @@ import asyncio
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 
 class WebSocketRuntimeService:

@@ -13,7 +13,7 @@ from collections import Counter
 from datetime import date
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...network.http.jma_hypo_client import JmaHypoClient
 from .jma_hypo_place_map import translate_jma_hypo_place

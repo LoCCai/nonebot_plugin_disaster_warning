@@ -6,7 +6,7 @@
 import math
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.emoji_filter import (
     EMOJI_FILTER_MODE_DEFAULT,

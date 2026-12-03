@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import time
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.plugin_logger import plugin_logger
 from ...domain.event_models import EarthquakeEvent, EventEnvelope

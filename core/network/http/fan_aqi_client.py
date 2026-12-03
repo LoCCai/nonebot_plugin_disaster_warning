@@ -28,7 +28,7 @@ from typing import Any, ClassVar
 
 import aiohttp
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 API_BASE = "https://api.fanstudio.tech"
 

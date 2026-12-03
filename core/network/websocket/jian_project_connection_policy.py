@@ -14,8 +14,8 @@ from typing import Any
 
 import aiohttp
 
-from astrbot.api import logger
-from astrbot.api.star import StarTools
+from ....nb2.host import logger
+from ....nb2.host import StarTools
 
 # 连接组名称常量
 JIAN_PROJECT_PRIMARY_CONNECTION = "jian_project_all"

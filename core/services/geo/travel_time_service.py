@@ -15,7 +15,7 @@ import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .travel_time_loader import TravelTimeModel, get_model
 

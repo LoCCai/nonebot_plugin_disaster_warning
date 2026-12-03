@@ -12,7 +12,7 @@ import itertools
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...network.websocket.fan_studio_connection_policy import attach_fan_auth_from_plan
 from ...sources.display_registry import CONNECTION_DISPLAY_NAMES

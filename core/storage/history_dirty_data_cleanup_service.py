@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
+from ...nb2.host import logger
 
 from .source_compat import normalize_source_name
 

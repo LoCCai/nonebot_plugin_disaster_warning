@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 
 class NotificationCacheRepository:

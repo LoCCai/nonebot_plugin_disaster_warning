@@ -30,7 +30,7 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ..nb2.host import logger
 
 from .version import get_plugin_version
 

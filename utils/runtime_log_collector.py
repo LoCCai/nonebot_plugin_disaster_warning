@@ -43,7 +43,7 @@ DEFAULT_MAX_RECORD_BYTES = 16 * 1024
 DEFAULT_MAX_TOTAL_BYTES = 8 * 1024 * 1024
 
 # 本插件的 AstrBot 专用 logger 名（须与 AstrBot 命名约定保持一致）。
-_PLUGIN_LOGGER_NAME = "astrbot.plugin.astrbot_plugin_disaster_warning"
+_PLUGIN_LOGGER_NAME = "nonebot_plugin_disaster_warning"
 
 
 class _RingBufferHandler(logging.Handler):
@@ -225,37 +225,9 @@ class RuntimeLogCollector:
         if self.installed:
             return
 
-        # 1. 尝试向 Loguru 注册 Sink（AstrBot 所有控制台日志的实际终点）
-        try:
-            from loguru import logger as loguru_logger
-
-            level_name = (
-                logging.getLevelName(level)
-                if isinstance(level, int)
-                else str(level).upper()
-            )
-            if not isinstance(level_name, str) or not level_name:
-                level_name = "DEBUG"
-
-            self._loguru_sink_id = loguru_logger.add(
-                self._handle_loguru_message,
-                level=level_name,
-                filter=self._filter_loguru_record,
-            )
-            return
-        except Exception:
-            self._loguru_sink_id = None
-
-        # 2. 回退机制：若无 Loguru，挂载到标准库 Root Logger 及插件 Logger
-        handler = _RingBufferHandler(
-            self, logging.Formatter(_LOG_FORMAT, datefmt=_DATE_FORMAT)
-        )
+        handler = _RingBufferHandler(self, logging.Formatter(_LOG_FORMAT, datefmt=_DATE_FORMAT))
         handler.setLevel(level)
-        logging.getLogger().addHandler(handler)
-        try:
-            logging.getLogger(_PLUGIN_LOGGER_NAME).addHandler(handler)
-        except Exception:
-            pass
+        logging.getLogger(_PLUGIN_LOGGER_NAME).addHandler(handler)
         self._handler = handler
 
     def uninstall(self) -> None:

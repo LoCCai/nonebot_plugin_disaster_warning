@@ -18,7 +18,7 @@ import time
 import traceback
 from datetime import datetime, timezone
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.log_sanitizer import sanitize_log_text
 from ....utils.version import get_astrbot_version

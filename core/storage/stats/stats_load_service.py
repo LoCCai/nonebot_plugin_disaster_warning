@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...domain.typhoon import format_display_name, normalize_typhoon_id
 from ...message.presenters.weather_constants import (

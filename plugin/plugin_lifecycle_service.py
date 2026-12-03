@@ -11,7 +11,7 @@ import copy
 import re
 import time
 
-from astrbot.api import logger
+from ..nb2.host import logger
 
 from ..core.app.disaster_service import stop_disaster_service
 from ..core.services.config.config_validation_service import ConfigValidator

@@ -13,7 +13,7 @@ import os
 import re
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.china_regions import (
     extract_province_from_adcode,

@@ -9,7 +9,7 @@ import json
 from collections import defaultdict
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 
 class StatsRepository:

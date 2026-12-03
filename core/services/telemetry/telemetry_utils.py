@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ..error_report.error_report_service import report_error_safely
 

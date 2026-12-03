@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 
 class P2PAreaMappingLoader:

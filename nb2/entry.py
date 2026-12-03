@@ -1,0 +1,76 @@
+"""Register upstream command handlers with real NoneBot dependencies."""
+import asyncio
+import inspect
+
+from nonebot import get_driver, on_command, require
+from nonebot.adapters import Bot, Event, Message
+from nonebot.params import CommandArg
+from nonebot.permission import SUPERUSER
+from nonebot.plugin import PluginMetadata
+
+require("nonebot_plugin_alconna")
+
+from ..main import DisasterWarningPlugin
+from .commands import catalog
+from .runtime import plugin, shutdown, startup
+from .tools import register_tools
+from .host import logger
+from .transport import Incoming, active_reply
+
+HANDLERS = catalog(DisasterWarningPlugin)
+MENU = [
+    dict(func=fn.command_name, trigger_method="消息触发", trigger_condition=" / ".join(
+        [fn.command_name, *sorted(fn.command_aliases)]), brief_des=inspect.getdoc(fn) or fn.command_name,
+        detail_des=inspect.getdoc(fn) or fn.command_name)
+    for fn in HANDLERS
+]
+META = PluginMetadata(
+    name="灾害预警", description="多数据源地震、海啸、气象与台风预警",
+    usage="/灾害预警 查看菜单，/灾害预警会话 获取当前推送目标", type="application",
+    homepage="https://github.com/LoCCai/nonebot_plugin_disaster_warning",
+    supported_adapters={"~onebot.v11", "~onebot.v12", "~qq"},
+    extra={"menu_data": MENU, "version": "1.6.5", "pmn": {"inherit_func_template": True}},
+)
+
+
+def bind(fn):
+    matcher = on_command(fn.command_name, aliases=fn.command_aliases, priority=5, block=True)
+    arg_count = len(inspect.signature(fn).parameters) - 2
+
+    @matcher.handle()
+    async def run(bot: Bot, event: Event, args: Message = CommandArg()):
+        text = args.extract_plain_text().strip()
+        values = text.split(maxsplit=arg_count - 1) if arg_count and text else []
+        instance = plugin()
+        if not instance.config.get("enabled", True):
+            await matcher.finish("灾害预警服务已禁用。")
+        incoming = Incoming(bot, event, await SUPERUSER(bot, event))
+        token = active_reply.set((asyncio.current_task(), incoming))
+        try:
+            async for result in fn(instance, incoming, *values):
+                await instance.context.send_message(incoming.unified_msg_origin, result)
+        finally:
+            active_reply.reset(token)
+
+
+for handler in HANDLERS:
+    bind(handler)
+
+
+@on_command("灾害预警会话", priority=5, block=True).handle()
+async def show_session(bot: Bot, event: Event):
+    incoming = Incoming(bot, event, False)
+    await bot.send(event, incoming.unified_msg_origin)
+
+
+driver = get_driver()
+driver.on_startup(startup)
+driver.on_shutdown(shutdown)
+
+
+@driver.on_startup
+async def startup_tools():
+    try:
+        register_tools()
+    except (ImportError, AttributeError, TypeError) as error:
+        logger.warning("MoEllmChats 预警查询工具注册失败: %s", error)

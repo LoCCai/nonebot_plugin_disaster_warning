@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import astrbot.api.message_components as Comp
-from astrbot.api import logger
-from astrbot.api.event import MessageChain
+from ...nb2 import messages as Comp
+from ...nb2.host import logger
+from ...nb2.messages import MessageChain
 
 # 单个合并转发消息内最多节点数（超过则分批发送）。
 MAX_NODES_PER_FORWARD = 10

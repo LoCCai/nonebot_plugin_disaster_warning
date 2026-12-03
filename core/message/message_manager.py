@@ -10,8 +10,8 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
-from astrbot.api.star import StarTools
+from ...nb2.host import logger
+from ...nb2.host import StarTools
 
 from ..domain.event_models import EventEnvelope
 from .fusion.cenc_fusion_service import CENCFusionService

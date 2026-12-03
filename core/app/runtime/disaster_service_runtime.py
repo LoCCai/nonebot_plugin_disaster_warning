@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...network.websocket.fan_studio_connection_policy import attach_fan_auth_from_plan
 from ...network.websocket.jian_project_connection_policy import (

@@ -23,7 +23,7 @@ from typing import Any
 import aiohttp
 from PIL import Image
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...parsers.snet_parser import MSIL_TILE_BASE, SNET_REAL_COORDS, _build_stations
 from ..query.source_runtime_query_service import SourceRuntimeQueryService

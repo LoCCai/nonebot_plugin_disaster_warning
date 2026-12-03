@@ -17,7 +17,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ....utils.time_converter import TimeConverter
 from ...network.admin.payloads.connections_payload_builder import (

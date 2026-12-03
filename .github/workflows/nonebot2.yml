@@ -1,0 +1,24 @@
+name: NoneBot2 adapter
+on:
+  push:
+    branches: [nonebot2, qiqi]
+  pull_request:
+    branches: [nonebot2, qiqi]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install ".[qq]"
+      - run: python -m unittest discover -s tests_nb2 -v

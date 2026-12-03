@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import astrbot.api.message_components as Comp
+from ....nb2 import messages as Comp
 
 from ....utils.version import get_plugin_version
 

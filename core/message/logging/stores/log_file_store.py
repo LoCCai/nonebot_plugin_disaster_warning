@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from astrbot.api import logger
+from .....nb2.host import logger
 
 
 class LogFileStore:

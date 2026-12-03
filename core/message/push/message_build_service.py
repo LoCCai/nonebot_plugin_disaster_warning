@@ -15,9 +15,9 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
-import astrbot.api.message_components as Comp
-from astrbot.api import logger
-from astrbot.api.event import MessageChain
+from ....nb2 import messages as Comp
+from ....nb2.host import logger
+from ....nb2.messages import MessageChain
 
 from ....utils.time_converter import TimeConverter
 from ...domain.event_models import (

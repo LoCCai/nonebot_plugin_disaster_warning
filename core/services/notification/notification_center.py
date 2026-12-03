@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from .notification_cache_repository import NotificationCacheRepository
 from .notification_normalizer import NotificationNormalizer

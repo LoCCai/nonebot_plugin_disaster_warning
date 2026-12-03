@@ -22,8 +22,8 @@ import os
 from pathlib import Path
 from typing import Any
 
-from astrbot.api import logger
-from astrbot.api.star import StarTools
+from ....nb2.host import logger
+from ....nb2.host import StarTools
 
 _MARKER_FILENAME = "astrbot_loaded_marker.json"
 

@@ -10,7 +10,7 @@ import glob
 import os
 import time
 
-from astrbot.api import logger
+from ....nb2.host import logger
 
 from ...services.config.config_service import ConfigAccessor
 
