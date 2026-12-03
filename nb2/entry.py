@@ -36,12 +36,19 @@ MENU = [
         detail_des=inspect.getdoc(fn) or fn.command_name)
     for fn in HANDLERS
 ]
+SESSION_COMMAND = "灾害预警会话"
+MENU.append({
+    "func": SESSION_COMMAND, "qweb": {"key": "session", "slug": "disaster-session"},
+    "pmn_triggers": [{"type": "command", "value": SESSION_COMMAND}], "trigger_method": "消息触发",
+    "trigger_condition": "当前会话成员", "brief_des": "查看当前会话的预警推送目标标识",
+    "detail_des": "显示当前机器人的会话标识，供管理员配置订阅时使用。",
+})
 META = PluginMetadata(
     name="灾害预警", description="多数据源地震、海啸、气象与台风预警",
     usage="/灾害预警 查看菜单，/灾害预警会话 获取当前推送目标", type="application",
     homepage="https://github.com/LoCCai/nonebot_plugin_disaster_warning",
     supported_adapters={"~onebot.v11", "~onebot.v12", "~qq"},
-    extra={"menu_data": MENU, "version": "1.6.6",
+    extra={"menu_data": MENU, "version": "1.6.7",
            "qweb": {"catalog_provider": True, "key": "disaster-warning", "slug": "disaster-warning",
                     "audience": "群聊、私聊与网页用户", "icon": "radio"},
            "pmn": {"inherit_func_template": True, "sort_order": 181, "menu_group": {
@@ -93,7 +100,7 @@ for handler in HANDLERS:
     bind(handler)
 
 
-@on_command("灾害预警会话", priority=5, block=True).handle()
+@on_command(SESSION_COMMAND, priority=5, block=True).handle()
 async def show_session(bot: Bot, event: Event):
     incoming = Incoming(bot, event, False)
     await bot.send(event, incoming.unified_msg_origin)
