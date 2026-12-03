@@ -14,6 +14,7 @@ from ..main import DisasterWarningPlugin
 from .commands import catalog
 from .runtime import plugin, shutdown, startup
 from .tools import register_tools
+from .qweb import mount_webui
 from .host import logger
 from .transport import Incoming, active_reply
 
@@ -33,6 +34,22 @@ META = PluginMetadata(
 )
 
 
+async def send_host_menu(bot, event):
+    try:
+        from src.plugins.nonebot_plugin_picmenu_next.__main__ import render_menu
+    except ImportError:
+        return False
+    try:
+        menu, _, _ = await render_menu(bot, event, plugin_id="nonebot_plugin_disaster_warning")
+    except Exception:
+        logger.exception("七七菜单渲染失败，使用预警文字菜单")
+        return False
+    if menu is None:
+        return False
+    await menu.send(target=event, bot=bot)
+    return True
+
+
 def bind(fn):
     matcher = on_command(fn.command_name, aliases=fn.command_aliases, priority=5, block=True)
     arg_count = len(inspect.signature(fn).parameters) - 2
@@ -44,6 +61,8 @@ def bind(fn):
         instance = plugin()
         if not instance.config.get("enabled", True):
             await matcher.finish("灾害预警服务已禁用。")
+        if fn.command_name == "灾害预警" and await send_host_menu(bot, event):
+            return
         incoming = Incoming(bot, event, await SUPERUSER(bot, event))
         token = active_reply.set((asyncio.current_task(), incoming))
         try:
@@ -70,6 +89,7 @@ driver.on_shutdown(shutdown)
 
 @driver.on_startup
 async def startup_tools():
+    mount_webui(getattr(driver, "server_app", None))
     try:
         register_tools()
     except (ImportError, AttributeError, TypeError) as error:
