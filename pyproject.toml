@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dynamic = ["dependencies"]
 
 [project.optional-dependencies]
+test = ["httpx2"]
 qq = ["nonebot-adapter-qq>=1.4"]
 
 [project.urls]

@@ -20,5 +20,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: python -m pip install ".[qq]"
+      - run: python -m pip install ".[qq,test]"
       - run: python -m unittest discover -s tests_nb2 -v
